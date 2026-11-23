@@ -135,7 +135,7 @@ private:
             _exit(1);
         } else if (pid > 0) {
             // Parent process: VST3 C++ controller
-            dartUiProcess_ = reinterpret_cast<void*>(pid);
+            dartUiProcess_ = reinterpret_cast<void*>(static_cast<intptr_t>(pid));
             
             // Setup IPC file descriptors
             ipcWriteFd_ = pipeToChild[1];   // Parent writes to child
@@ -258,7 +258,7 @@ private:
         
         // Terminate Dart/Flutter UI process
         if (dartUiProcess_) {
-            pid_t pid = reinterpret_cast<pid_t>(dartUiProcess_);
+            pid_t pid = static_cast<pid_t>(reinterpret_cast<intptr_t>(dartUiProcess_));
             kill(pid, SIGTERM);
             waitpid(pid, nullptr, 0);
             dartUiProcess_ = nullptr;

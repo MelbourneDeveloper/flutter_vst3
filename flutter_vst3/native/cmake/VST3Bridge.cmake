@@ -84,7 +84,7 @@ function(add_dart_vst3_plugin target_name dart_file)
     
     # COMPILE DART TO NATIVE EXECUTABLE - NOT AOT!
     # Use the combined UI+processor executable that contains BOTH Flutter UI and audio processing
-    set(DART_EXE_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/lib/${target_name}_ui_processor_exe.dart")
+    set(DART_EXE_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/lib/${target_name}_processor_exe.dart")
     
     if(EXISTS ${DART_EXE_SOURCE})
         set(DART_EXE_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${target_name}_processor")

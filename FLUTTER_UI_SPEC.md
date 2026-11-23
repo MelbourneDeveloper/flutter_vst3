@@ -5,6 +5,8 @@ The Flutter UI and Dart audio processing code MUST execute in the SAME process a
 
 The flutter_vst3 implementation compiles Dart to a separate native executable that communicates via binary IPC. This executable contains the Flutter UI. This process uses Binary IPC so that there is two way communication with C++. It is critical that all IPC is binary based.
 
+The Dart/Flutter exe must compile to native machine code. Not JIT, no AOT.
+
 ## Communication
 
 The Dart/Flutter exe communications with the C++ aspect of the plugin via binary IPC. Introduce a Dart framework to differentiate between audio signals over binary IPC and parameter changes etc. 
