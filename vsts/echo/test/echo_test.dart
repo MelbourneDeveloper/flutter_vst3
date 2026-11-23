@@ -83,8 +83,8 @@ void main() {
       final plugin = DartEchoPlugin();
       final info = plugin.pluginInfo;
       
-      expect(info['name'], equals('Dart Echo'));
-      expect(info['vendor'], equals('Dart Audio'));
+      expect(info['name'], equals('Echo'));
+      expect(info['vendor'], equals('CF'));
       expect(info['inputs'], equals(2));
       expect(info['outputs'], equals(2));
       expect(info['parameters'], equals(4)); // Now has 4 parameters
@@ -121,7 +121,7 @@ void main() {
     
     test('provides class info', () {
       final info = DartEchoFactory.getClassInfo();
-      expect(info['name'], equals('Dart Echo'));
+      expect(info['name'], equals('Echo'));
       expect(info['classId'], equals('DartEcho'));
     });
   });

@@ -35,75 +35,49 @@ class EchoProcessor {
     final mix = parameters.mix;             // 0.0 to 1.0 -> 0% to 100%
     final bypass = parameters.bypass;       // 0.0 = active, 1.0 = bypassed
     
-    // If bypassed, pass through with EXTREME amplification to make it obvious
+    // If bypassed, pass through clean signal
     if (bypass > 0.5) {
       for (int i = 0; i < inputL.length; i++) {
-        // AMPLIFY THE SIGNAL to make bypass obvious
-        outputL[i] = inputL[i] * 3.0;
-        outputR[i] = inputR[i] * 3.0;
-        // Add NOISE to make it obvious we're in bypass mode
-        if (i % 50 == 0) {
-          outputL[i] += 0.2;
-          outputR[i] -= 0.2;
-        }
+        outputL[i] = inputL[i];
+        outputR[i] = inputR[i];
       }
       return;
     }
     
-    // Calculate delay in samples (scale from 0-1 to 10ms-1000ms for EXTREME range)
-    final delayMs = 10.0 + (delayTime * 990.0); // 10ms to 1000ms range
+    // Calculate delay in samples (scale from 0-1 to 10ms-500ms for musical range)
+    final delayMs = 10.0 + (delayTime * 490.0); // 10ms to 500ms range
     final delayInSamples = (delayMs * _sampleRate / 1000.0).round().clamp(1, _delayBufferSize - 1);
     
-    // Scale feedback (make it MORE aggressive)
-    final feedbackAmount = feedback * 0.98; // Max 98% to prevent complete runaway
+    // Scale feedback for musical control
+    final feedbackAmount = feedback * 0.85; // Max 85% for stable feedback
     
-    // Scale wet/dry mix 
-    final wetLevel = mix * 3.0; // Amplified wet signal for obvious effect
-    final dryLevel = (1.0 - mix) * 0.3; // Reduce dry signal as mix increases
+    // Scale wet/dry mix for natural blend
+    final wetLevel = mix;
+    final dryLevel = (1.0 - mix);
     
     for (int i = 0; i < inputL.length; i++) {
       // Calculate read index for delay
       final readIndex = (_writeIndex - delayInSamples + _delayBufferSize) % _delayBufferSize;
       
-      // Add multiple delay taps for MORE CHAOS
-      final readIndex2 = (_writeIndex - (delayInSamples ~/ 2) + _delayBufferSize) % _delayBufferSize;
-      final readIndex3 = (_writeIndex - (delayInSamples ~/ 3) + _delayBufferSize) % _delayBufferSize;
-      
-      // Get delayed samples from multiple taps
+      // Get delayed samples
       final delayedL = _delayBufferL[readIndex];
       final delayedR = _delayBufferR[readIndex];
-      final delayedL2 = _delayBufferL[readIndex2] * 0.7;
-      final delayedR2 = _delayBufferR[readIndex2] * 0.7;
-      final delayedL3 = _delayBufferL[readIndex3] * 0.4;
-      final delayedR3 = _delayBufferR[readIndex3] * 0.4;
-      
-      // Combine all delay taps
-      final totalDelayedL = delayedL + delayedL2 + delayedL3;
-      final totalDelayedR = delayedR + delayedR2 + delayedR3;
       
       // Apply feedback with saturation
-      final saturatedFeedbackL = _softSaturate(totalDelayedL * feedbackAmount);
-      final saturatedFeedbackR = _softSaturate(totalDelayedR * feedbackAmount);
+      final saturatedFeedbackL = _softSaturate(delayedL * feedbackAmount);
+      final saturatedFeedbackR = _softSaturate(delayedR * feedbackAmount);
       
       // Write input + feedback to delay buffer
       _delayBufferL[_writeIndex] = inputL[i] + saturatedFeedbackL;
       _delayBufferR[_writeIndex] = inputR[i] + saturatedFeedbackR;
       
-      // EXTREME cross-channel bleeding for more chaos
-      final wetL = (totalDelayedL * wetLevel) + (totalDelayedR * wetLevel * 0.6);
-      final wetR = (totalDelayedR * wetLevel) + (totalDelayedL * wetLevel * 0.6);
+      // Clean wet signal with slight stereo width
+      final wetL = (delayedL * wetLevel) + (delayedR * wetLevel * 0.1);
+      final wetR = (delayedR * wetLevel) + (delayedL * wetLevel * 0.1);
       
-      // Add periodic NOISE bursts to make the effect UNMISTAKABLE
-      final noiseL = ((i + _writeIndex) % 73 == 0) ? 0.15 * mix : 0.0;
-      final noiseR = ((i + _writeIndex) % 79 == 0) ? -0.15 * mix : 0.0;
-      
-      // Mix dry and wet with EXTREME output
-      var finalL = (inputL[i] * dryLevel) + wetL + noiseL;
-      var finalR = (inputR[i] * dryLevel) + wetR + noiseR;
-      
-      // Hard limiting to prevent damage but keep it AGGRESSIVE
-      finalL = finalL.clamp(-0.95, 0.95);
-      finalR = finalR.clamp(-0.95, 0.95);
+      // Mix dry and wet signals
+      final finalL = (inputL[i] * dryLevel) + wetL;
+      final finalR = (inputR[i] * dryLevel) + wetR;
       
       outputL[i] = finalL;
       outputR[i] = finalR;
@@ -113,7 +87,7 @@ class EchoProcessor {
     }
   }
   
-  /// Soft saturation for controlled aggression
+  /// Soft saturation for controlled feedback limiting
   double _softSaturate(double x) {
     return x > 1.0 ? 1.0 - (1.0 / (x + 1.0)) :
            x < -1.0 ? -1.0 + (1.0 / (-x + 1.0)) : x;

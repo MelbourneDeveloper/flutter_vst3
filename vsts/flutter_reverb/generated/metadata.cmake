@@ -1,8 +1,0 @@
-set(JSON_PLUGIN_NAME "Flutter Reverb")
-set(JSON_VENDOR "Flutter VST3")
-set(JSON_VERSION "1.0.0")
-set(JSON_CATEGORY "kFxReverb")
-set(JSON_BUNDLE_ID "com.flutter.vst3.reverb")
-set(JSON_WEB "https://flutter.dev")
-set(JSON_EMAIL "noreply@flutter.dev")
-set(PARAM_COUNT "4")

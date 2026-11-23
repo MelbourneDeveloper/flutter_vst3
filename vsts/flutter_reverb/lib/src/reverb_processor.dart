@@ -1,4 +1,4 @@
-import 'flutter_reverb_parameters.dart';
+import '../flutter_reverb_parameters.dart';
 
 /// Comb filter implementation for reverb
 class CombFilter {

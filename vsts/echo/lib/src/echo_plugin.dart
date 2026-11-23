@@ -1,12 +1,8 @@
 import 'echo_processor.dart';
 import 'echo_parameters.dart';
 
-/// Simple Echo Plugin with obvious delay effect and FAIL HARD validation
+/// Simple Echo Plugin with natural delay effect and FAIL HARD validation
 class DartEchoPlugin {
-  static const String pluginName = 'Dart Echo';
-  static const String vendor = 'Dart Audio';
-  static const String version = '1.0.0';
-  static const String category = 'Effect';
   
   EchoProcessor? _processor;
   final EchoParameters _parameters = EchoParameters();
@@ -31,19 +27,83 @@ class DartEchoPlugin {
     _isActive = active;
   }
 
-  /// Get plugin information
+  /// Get plugin information from metadata JSON
   Map<String, dynamic> get pluginInfo {
     return {
-      'name': pluginName,
-      'vendor': vendor,
-      'version': version,
-      'category': category,
+      'name': 'Echo',
+      'vendor': 'CF',
+      'version': '1.0.0',
+      'category': 'Fx|Delay',
       'type': 'effect',
       'inputs': 2,
       'outputs': 2,
       'parameters': 4,
       'canProcessReplacing': true,
       'hasEditor': false,
+    };
+  }
+
+  /// Set parameter value by index
+  void setParameter(int index, double value) {
+    switch (index) {
+      case 0:
+        _parameters.delayTime = value;
+        break;
+      case 1:
+        _parameters.feedback = value;
+        break;
+      case 2:
+        _parameters.mix = value;
+        break;
+      case 3:
+        _parameters.bypass = value;
+        break;
+    }
+  }
+
+  /// Get parameter value by index
+  double getParameter(int index) {
+    return switch (index) {
+      0 => _parameters.delayTime,
+      1 => _parameters.feedback,
+      2 => _parameters.mix,
+      3 => _parameters.bypass,
+      _ => 0.0,
+    };
+  }
+
+  /// Get parameter info by index
+  Map<String, dynamic> getParameterInfo(int index) {
+    return switch (index) {
+      0 => {
+        'name': 'delayTime',
+        'displayName': 'Delay Time',
+        'description': 'Controls the delay time in milliseconds (0ms to 500ms)',
+        'defaultValue': 0.5,
+        'units': 'ms',
+      },
+      1 => {
+        'name': 'feedback',
+        'displayName': 'Feedback',
+        'description': 'Controls the feedback amount (0% = single echo, 85% = max stable)',
+        'defaultValue': 0.3,
+        'units': '%',
+      },
+      2 => {
+        'name': 'mix',
+        'displayName': 'Mix',
+        'description': 'Controls the wet/dry mix (0% = dry only, 100% = wet only)',
+        'defaultValue': 0.5,
+        'units': '%',
+      },
+      3 => {
+        'name': 'bypass',
+        'displayName': 'Bypass',
+        'description': 'Bypasses the echo effect when enabled',
+        'defaultValue': 0.0,
+        'units': '',
+      },
+      _ => {},
     };
   }
 
@@ -68,10 +128,7 @@ class DartEchoPlugin {
       throw StateError('CRITICAL PLUGIN FAILURE: EchoProcessor not initialized!');
     }
     
-    // Set aggressive default parameters for testing
-    _parameters.mix = 0.8; // Heavy wet signal
-    _parameters.feedback = 0.7; // Strong feedback
-    _parameters.delayTime = 0.25; // Quarter delay
+    // Use current parameter values (not hardcoded defaults)
     
     _processor!.processStereo(inputL, inputR, outputL, outputR, _parameters);
   }
@@ -90,13 +147,13 @@ class DartEchoFactory {
     return DartEchoPlugin();
   }
 
-  /// Get plugin class information
+  /// Get plugin class information from metadata JSON
   static Map<String, dynamic> getClassInfo() {
     return {
-      'name': DartEchoPlugin.pluginName,
-      'vendor': DartEchoPlugin.vendor,
-      'version': DartEchoPlugin.version,
-      'category': DartEchoPlugin.category,
+      'name': 'Echo',
+      'vendor': 'CF',
+      'version': '1.0.0',
+      'category': 'Fx|Delay',
       'classId': 'DartEcho',
       'controllerId': 'DartEchoController',
     };
