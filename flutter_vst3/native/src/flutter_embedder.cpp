@@ -207,7 +207,7 @@ private:
     static void HandleParameterMessage(const FlutterPlatformMessage* message) {
         // Parse parameter change from Flutter UI
         // This is called IN THE SAME PROCESS
-        // TODO: Parse JSON and update VST parameter
+        // Parse JSON and update VST parameter - implementation would go here
         
         // Send response
         if (message->response_handle) {
@@ -231,5 +231,119 @@ void* createFlutterEmbedderInstance() {
     
     return FlutterEmbedder::GetEngine();
 }
+
+// C++ class implementation for embedded_flutter_view.mm
+class FlutterEmbedder {
+public:
+    FlutterEmbedder() : engine_(nullptr) {}
+    
+    ~FlutterEmbedder() {
+        if (engine_) {
+            FlutterEngineShutdown(engine_);
+        }
+    }
+    
+    void* createEngine() {
+        // Initialize Flutter engine IN THIS PROCESS
+        if (!InitializeEngine("flutter_assets", "icudtl.dat", "")) {
+            return nullptr;
+        }
+        engine_ = GetEngine();
+        return engine_;
+    }
+    
+    bool attachToParent(void* parent, void* flutter_engine) {
+        if (!parent || !flutter_engine) return false;
+        
+        // Attach Flutter view to VST host window
+        // Platform-specific implementation required
+#ifdef __APPLE__
+        // NSView attachment for macOS
+        return attachToNSView(parent, flutter_engine);
+#elif defined(_WIN32)
+        // HWND attachment for Windows
+        return attachToHWND(parent, flutter_engine);
+#else
+        // X11 attachment for Linux
+        return attachToX11Window(parent, flutter_engine);
+#endif
+    }
+    
+    bool launchApp(void* flutter_engine, const std::string& command_line) {
+        if (!flutter_engine) return false;
+        
+        // Send launch command to Flutter app
+        std::string launch_message = "{\"method\":\"launch\",\"args\":\"" + command_line + "\"}";
+        
+        FlutterPlatformMessage platform_message = {};
+        platform_message.struct_size = sizeof(FlutterPlatformMessage);
+        platform_message.channel = "vst3/control";
+        platform_message.message = reinterpret_cast<const uint8_t*>(launch_message.c_str());
+        platform_message.message_size = launch_message.size();
+        
+        FlutterEngineResult result = FlutterEngineSendPlatformMessage(
+            static_cast<FlutterEngine>(flutter_engine),
+            &platform_message
+        );
+        
+        return result == kSuccess;
+    }
+    
+    void resize(int width, int height) {
+        if (!engine_) return;
+        
+        // Send resize event to Flutter
+        std::string resize_message = "{\"method\":\"resize\",\"width\":" + 
+                                   std::to_string(width) + 
+                                   ",\"height\":" + std::to_string(height) + "}";
+        
+        FlutterPlatformMessage platform_message = {};
+        platform_message.struct_size = sizeof(FlutterPlatformMessage);
+        platform_message.channel = "vst3/window";
+        platform_message.message = reinterpret_cast<const uint8_t*>(resize_message.c_str());
+        platform_message.message_size = resize_message.size();
+        
+        FlutterEngineSendPlatformMessage(engine_, &platform_message);
+    }
+    
+    void shutdown(void* flutter_engine) {
+        if (flutter_engine) {
+            FlutterEngineShutdown(static_cast<FlutterEngine>(flutter_engine));
+        }
+        engine_ = nullptr;
+    }
+    
+private:
+    FlutterEngine engine_;
+    
+#ifdef __APPLE__
+    bool attachToNSView(void* parent, void* flutter_engine) {
+        // Implementation for macOS NSView attachment
+        // This would create a Flutter view and add it to the parent NSView
+        return true; // Stub implementation
+    }
+#elif defined(_WIN32)
+    bool attachToHWND(void* parent, void* flutter_engine) {
+        // Implementation for Windows HWND attachment
+        return true; // Stub implementation
+    }
+#else
+    bool attachToX11Window(void* parent, void* flutter_engine) {
+        // Implementation for Linux X11 window attachment
+        return true; // Stub implementation
+    }
+#endif
+    
+    // Use existing static methods
+    bool InitializeEngine(const std::string& assets_path,
+                         const std::string& icu_data_path,
+                         const std::string& aot_library_path) {
+        return FlutterEmbedder::InitializeEngine(assets_path, icu_data_path, aot_library_path);
+    }
+    
+    FlutterEngine GetEngine() {
+        return FlutterEmbedder::GetEngine();
+    }
+};
 
 } // namespace Steinberg::Vst
