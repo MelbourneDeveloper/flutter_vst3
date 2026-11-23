@@ -75,9 +75,50 @@ function(add_dart_vst3_plugin target_name dart_file)
         message(FATAL_ERROR "Python3 is required to generate VST3 boilerplate")
     endif()
     
+    # Find Dart compiler for native executable compilation
+    find_program(DART_EXECUTABLE dart)
+    if(NOT DART_EXECUTABLE)
+        message(FATAL_ERROR "Dart compiler is required for native executable compilation")
+    endif()
+    
     set(GENERATE_SCRIPT "${BRIDGE_DIR}/../scripts/generate_plugin.py")
     if(NOT EXISTS ${GENERATE_SCRIPT})
         message(FATAL_ERROR "Code generator not found: ${GENERATE_SCRIPT}")
+    endif()
+    
+    # COMPILE DART TO NATIVE EXECUTABLE - NOT AOT!
+    set(DART_EXE_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/lib/${target_name}_processor_exe.dart")
+    
+    if(EXISTS ${DART_EXE_SOURCE})
+        set(DART_EXE_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${target_name}_processor")
+        if(WIN32)
+            set(DART_EXE_OUTPUT "${DART_EXE_OUTPUT}.exe")
+        endif()
+        
+        message(STATUS "Compiling Dart to NATIVE EXECUTABLE: ${DART_EXE_SOURCE}")
+        
+        # Compile Dart to native executable at configure time
+        execute_process(
+            COMMAND ${DART_EXECUTABLE} compile exe 
+                    ${DART_EXE_SOURCE} 
+                    -o ${DART_EXE_OUTPUT}
+                    --verbose
+            RESULT_VARIABLE DART_COMPILE_RESULT
+            OUTPUT_VARIABLE DART_COMPILE_OUTPUT
+            ERROR_VARIABLE DART_COMPILE_ERROR
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        )
+        
+        if(NOT DART_COMPILE_RESULT EQUAL 0)
+            message(FATAL_ERROR "FAILED TO COMPILE DART TO NATIVE: ${DART_COMPILE_ERROR}")
+        endif()
+        
+        message(STATUS "Successfully compiled Dart to native executable: ${DART_EXE_OUTPUT}")
+        
+        # Store executable path for later use in bundle creation
+        set(DART_PROCESSOR_EXE "${DART_EXE_OUTPUT}")
+    else()
+        message(WARNING "No Dart executable source at ${DART_EXE_SOURCE}")
     endif()
     
     # Run code generation
@@ -95,6 +136,25 @@ function(add_dart_vst3_plugin target_name dart_file)
     
     message(STATUS "Generated VST3 C++ files successfully")
     
+    # Include generated metadata from Python script
+    set(METADATA_CMAKE_FILE "${CMAKE_CURRENT_SOURCE_DIR}/generated/metadata.cmake")
+    if(EXISTS ${METADATA_CMAKE_FILE})
+        include(${METADATA_CMAKE_FILE})
+        
+        # Use JSON values if not provided as arguments
+        if(NOT PLUGIN_BUNDLE_IDENTIFIER AND JSON_BUNDLE_ID)
+            set(PLUGIN_BUNDLE_IDENTIFIER ${JSON_BUNDLE_ID})
+        endif()
+        
+        if(NOT PLUGIN_COMPANY_NAME AND JSON_VENDOR)
+            set(PLUGIN_COMPANY_NAME ${JSON_VENDOR})
+        endif()
+        
+        if(NOT PLUGIN_PLUGIN_NAME AND JSON_PLUGIN_NAME)
+            set(PLUGIN_PLUGIN_NAME ${JSON_PLUGIN_NAME})
+        endif()
+    endif()
+    
     # Use generated sources instead of user-written sources
     set(generated_sources
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/${target_name}_controller.cpp
@@ -109,10 +169,21 @@ function(add_dart_vst3_plugin target_name dart_file)
         endif()
     endforeach()
     
-    # Bridge view component (still needed)
+    # Check if native C++ processor exists (transpiled from Dart)
+    set(NATIVE_PROCESSOR_FILE "${CMAKE_CURRENT_SOURCE_DIR}/generated/${target_name}_processor_native.cpp")
+    
+    # Bridge components (view and native processor if available)
     set(bridge_sources_no_factory
         ${BRIDGE_DIR}/src/plugin_view.cpp
     )
+    
+    if(EXISTS ${NATIVE_PROCESSOR_FILE})
+        message(STATUS "Using native C++ processor: ${NATIVE_PROCESSOR_FILE}")
+        list(APPEND bridge_sources_no_factory ${NATIVE_PROCESSOR_FILE})
+    else()
+        message(STATUS "Using FFI Dart bridge: ${BRIDGE_DIR}/src/dart_vst3_bridge.cpp")
+        list(APPEND bridge_sources_no_factory ${BRIDGE_DIR}/src/dart_vst3_bridge.cpp)
+    endif()
     
     # Add platform-specific main entry point
     if(SMTG_MAC)
@@ -147,6 +218,18 @@ function(add_dart_vst3_plugin target_name dart_file)
             ${CMAKE_CURRENT_SOURCE_DIR}/../../native/include
             ${PLUGIN_INCLUDE_DIRS}
     )
+
+    # Pass metadata to C++ as compile definitions
+    if(EXISTS ${METADATA_CMAKE_FILE})
+        target_compile_definitions(${target_name} PRIVATE
+            PLUGIN_NAME="${JSON_PLUGIN_NAME}"
+            PLUGIN_VENDOR="${JSON_VENDOR}"
+            PLUGIN_VERSION="${JSON_VERSION}"
+            PLUGIN_CATEGORY="${JSON_CATEGORY}"
+            PLUGIN_WEB="${JSON_WEB}"
+            PLUGIN_EMAIL="${JSON_EMAIL}"
+        )
+    endif()
 
     # Link against SDK and additional libraries
     target_link_libraries(${target_name}
@@ -187,6 +270,30 @@ function(add_dart_vst3_plugin target_name dart_file)
             COMPANY_NAME "${PLUGIN_COMPANY_NAME}"
             INFOPLIST_IN ${INFO_PLIST_PATH}
         )
+        
+        # Set bundle bit for plugins without native library
+        get_target_property(PLUGIN_PACKAGE_PATH ${target_name} SMTG_PLUGIN_PACKAGE_PATH)
+        if(NOT EXISTS ${DART_VST_HOST_LIB})
+            # Copy Dart executable to VST3 bundle
+            if(EXISTS ${DART_PROCESSOR_EXE})
+                add_custom_command(TARGET ${target_name} POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy
+                            ${DART_PROCESSOR_EXE}
+                            "${PLUGIN_PACKAGE_PATH}/Contents/MacOS/${target_name}_processor"
+                    COMMAND SetFile -a B "${PLUGIN_PACKAGE_PATH}"
+                    COMMAND xattr -cr "${PLUGIN_PACKAGE_PATH}"
+                    COMMAND codesign --force --deep --sign - "${PLUGIN_PACKAGE_PATH}"
+                    COMMENT "Bundling Dart executable, setting bundle bit, cleaning attrs, and signing VST3 plugin"
+                )
+            else()
+                add_custom_command(TARGET ${target_name} POST_BUILD
+                    COMMAND SetFile -a B "${PLUGIN_PACKAGE_PATH}"
+                    COMMAND xattr -cr "${PLUGIN_PACKAGE_PATH}"
+                    COMMAND codesign --force --deep --sign - "${PLUGIN_PACKAGE_PATH}"
+                    COMMENT "Setting bundle bit, cleaning attrs, and signing VST3 plugin"
+                )
+            endif()
+        endif()
     endif()
 
     # The native library is optional for standalone VST3 plugins
@@ -207,7 +314,8 @@ function(add_dart_vst3_plugin target_name dart_file)
         if(SMTG_MAC)
             get_target_property(PLUGIN_PACKAGE_PATH ${target_name} SMTG_PLUGIN_PACKAGE_PATH)
             
-            add_custom_command(TARGET ${target_name} POST_BUILD
+            # Create basic command list
+            set(BUNDLE_COMMANDS
                 COMMAND ${CMAKE_COMMAND} -E make_directory 
                 "${PLUGIN_PACKAGE_PATH}/Contents/Frameworks"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -216,7 +324,27 @@ function(add_dart_vst3_plugin target_name dart_file)
                 COMMAND install_name_tool -change @rpath/libdart_vst_host.dylib 
                 @loader_path/../Frameworks/libdart_vst_host.dylib
                 "${PLUGIN_PACKAGE_PATH}/Contents/MacOS/${target_name}"
-                COMMENT "Bundling libdart_vst_host.dylib and fixing rpath"
+            )
+            
+            # Add Dart executable copy if it exists
+            if(EXISTS ${DART_PROCESSOR_EXE})
+                list(APPEND BUNDLE_COMMANDS
+                    COMMAND ${CMAKE_COMMAND} -E copy
+                    ${DART_PROCESSOR_EXE}
+                    "${PLUGIN_PACKAGE_PATH}/Contents/MacOS/${target_name}_processor"
+                )
+            endif()
+            
+            # Add signing commands
+            list(APPEND BUNDLE_COMMANDS
+                COMMAND SetFile -a B "${PLUGIN_PACKAGE_PATH}"
+                COMMAND xattr -cr "${PLUGIN_PACKAGE_PATH}"
+                COMMAND codesign --force --deep --sign - "${PLUGIN_PACKAGE_PATH}"
+            )
+            
+            add_custom_command(TARGET ${target_name} POST_BUILD
+                ${BUNDLE_COMMANDS}
+                COMMENT "Bundling libdart_vst_host.dylib and Dart executable, fixing rpath, setting bundle bit, cleaning attrs, and signing"
             )
         endif()
     endif()

@@ -21,7 +21,8 @@ public:
         tresult result = EditController::initialize(context);
         if (result != kResultTrue) return result;
 
-{{PARAMETER_INITIALIZATION}}
+        // Add parameters to controller
+{{PARAMETER_CONTROLLER_INIT}}
 
         return kResultTrue;
     }
@@ -30,7 +31,7 @@ public:
         if (!state) return kResultFalse;
 
         // Read parameter values from processor state
-        for (int32 i = 0; i < {{PARAM_COUNT}}; ++i) {
+        for (int32 i = 0; i < {{PARAMETER_COUNT}}; ++i) {
             double value = 0.0;
             int32 bytesRead = 0;
             if (state->read(&value, sizeof(value), &bytesRead) == kResultTrue) {
@@ -49,7 +50,7 @@ public:
         if (!state) return kResultFalse;
 
         // Write current parameter values
-        for (int32 i = 0; i < {{PARAM_COUNT}}; ++i) {
+        for (int32 i = 0; i < {{PARAMETER_COUNT}}; ++i) {
             double value = getParamNormalized(i);
             int32 bytesWritten = 0;
             state->write(&value, sizeof(value), &bytesWritten);
@@ -60,13 +61,13 @@ public:
 
     // Convert normalized parameter values to display strings
     tresult PLUGIN_API getParamStringByValue(ParamID id, ParamValue valueNormalized, String128 string) override {
-{{PARAM_STRING_CONVERSION}}
+{{PARAMETER_TO_STRING}}
         return EditController::getParamStringByValue(id, valueNormalized, string);
     }
 
     // Convert display strings to normalized parameter values  
     tresult PLUGIN_API getParamValueByString(ParamID id, TChar* string, ParamValue& valueNormalized) override {
-{{PARAM_VALUE_CONVERSION}}
+{{STRING_TO_PARAMETER}}
         return EditController::getParamValueByString(id, string, valueNormalized);
     }
 

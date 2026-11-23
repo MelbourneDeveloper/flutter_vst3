@@ -1,0 +1,9 @@
+{
+  "pluginName": "Flutter Reverb",
+  "vendor": "Flutter VST3",
+  "version": "1.0.0",
+  "category": "kFxReverb",
+  "bundleIdentifier": "com.flutter.vst3.reverb",
+  "companyWeb": "https://flutter.dev",
+  "companyEmail": "noreply@flutter.dev"
+}

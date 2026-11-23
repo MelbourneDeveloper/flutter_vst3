@@ -1,0 +1,9 @@
+{
+  "pluginName": "Echo",
+  "vendor": "CF",
+  "version": "1.0.0",
+  "category": "Fx|Delay",
+  "bundleIdentifier": "com.cf.echo",
+  "companyWeb": "https://cf.com",
+  "companyEmail": "info@cf.com"
+}

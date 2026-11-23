@@ -1,6 +1,6 @@
 # dart_vst3_bridge - Zero C++ Required!
 
-**THE FUCKING C++ IS GONE!** 🎉
+**THE C++ IS GONE!** 🎉
 
 This bridge package now automatically generates ALL VST3 C++ boilerplate from your Dart parameter definitions. Plugin developers write ZERO C++ code.
 

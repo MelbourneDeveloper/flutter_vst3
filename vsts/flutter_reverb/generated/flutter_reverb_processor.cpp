@@ -1,16 +1,22 @@
 // Copyright (c) 2025
-// Auto-generated VST3 processor for Reverb
+// Auto-generated VST3 processor for Flutter Reverb
 // This file is generated automatically by dart_vst3_bridge at build time.
 // DO NOT EDIT - any changes will be overwritten.
 
 #include "../include/flutter_reverb_ids.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "pluginterfaces/base/ibstream.h"
 #include "public.sdk/source/vst/vstaudioeffect.h"
+#include "base/source/fstreamer.h"
+#include "dart_vst3_bridge.h"
+#include <cstring>
+#include <stdexcept>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
-// Processor for the Reverb plugin
+// Processor for the Flutter Reverb plugin
 class FlutterReverbProcessor : public AudioEffect {
 public:
     FlutterReverbProcessor();
@@ -25,17 +31,22 @@ public:
                                           SpeakerArrangement* outputs, int32 numOuts) override;
     tresult PLUGIN_API setState(IBStream* state) override;
     tresult PLUGIN_API getState(IBStream* state) override;
+    tresult PLUGIN_API getControllerClassId(TUID classId) override;
 
 private:
-    // No parameters
+
     double sampleRate = 44100.0;
     
-    // Plugin-specific processing state
-    // TODO: Add your DSP state variables here or in Dart callback
+    // Dart VST3 bridge instance
+    DartVST3Instance* dartInstance = nullptr;
 };
 
 FlutterReverbProcessor::FlutterReverbProcessor() {
-    // No parameters
+    setControllerClass(kFlutterReverbControllerUID);
+    
+    // Create Dart VST3 bridge instance
+    dartInstance = dart_vst3_create_instance("flutter_reverb");
+        // Initialize with defaults
 }
 
 tresult FlutterReverbProcessor::initialize(FUnknown* context) {
@@ -50,14 +61,25 @@ tresult FlutterReverbProcessor::initialize(FUnknown* context) {
 }
 
 tresult FlutterReverbProcessor::terminate() {
+    if (dartInstance) {
+        dart_vst3_dispose(dartInstance);
+        dart_vst3_destroy_instance(dartInstance);
+        dartInstance = nullptr;
+    }
     return AudioEffect::terminate();
 }
 
 tresult FlutterReverbProcessor::setActive(TBool state) {
     if (state) {
-        // Plugin activated - initialize DSP
+        // Plugin activated - initialize Dart processor
+        if (dartInstance) {
+            dart_vst3_initialize(dartInstance, sampleRate, 512);
+        }
     } else {
-        // Plugin deactivated - cleanup DSP
+        // Plugin deactivated - reset Dart processor
+        if (dartInstance) {
+            dart_vst3_reset(dartInstance);
+        }
     }
     return AudioEffect::setActive(state);
 }
@@ -88,8 +110,9 @@ tresult FlutterReverbProcessor::process(ProcessData& data) {
                 int32 numPoints = paramQueue->getPointCount();
                 
                 if (paramQueue->getPoint(numPoints - 1, sampleOffset, value) == kResultTrue) {
-                    switch (paramQueue->getParameterId()) {
-                        // No parameters
+                    // Forward parameter changes to Dart processor
+                    if (dartInstance) {
+                        dart_vst3_set_parameter(dartInstance, paramQueue->getParameterId(), value);
                     }
                 }
             }
@@ -108,15 +131,17 @@ tresult FlutterReverbProcessor::process(ProcessData& data) {
     int32 sampleFrames = data.numSamples;
     
     if (numChannels > 0 && sampleFrames > 0) {
-        // TODO: Call Dart processing function here
-        // For now, just copy input to output (passthrough)
-        for (int32 channel = 0; channel < numChannels && channel < output->numChannels; channel++) {
-            Sample32* inputChannel = input->channelBuffers32[channel];
-            Sample32* outputChannel = output->channelBuffers32[channel];
+        if (dartInstance && numChannels >= 2) {
+            // Process stereo audio through Dart
+            Sample32* inputL = input->channelBuffers32[0];
+            Sample32* inputR = input->channelBuffers32[1];
+            Sample32* outputL = output->channelBuffers32[0];
+            Sample32* outputR = output->channelBuffers32[1];
             
-            if (inputChannel != outputChannel) {
-                memcpy(outputChannel, inputChannel, sampleFrames * sizeof(Sample32));
-            }
+            dart_vst3_process_stereo(dartInstance, inputL, inputR, outputL, outputR, sampleFrames);
+        } else {
+            // NO FALLBACKS! FAIL HARD!
+            throw std::runtime_error("VST3 PROCESSOR CRITICAL FAILURE: Dart instance is null or audio is not stereo! Plugin cannot function without proper Dart processor!");
         }
     }
 
@@ -127,7 +152,7 @@ tresult FlutterReverbProcessor::setState(IBStream* state) {
     if (!state) return kResultFalse;
 
     // Read parameter values
-    // No parameters
+        // No parameters to read
 
     return kResultOk;
 }
@@ -136,12 +161,23 @@ tresult FlutterReverbProcessor::getState(IBStream* state) {
     if (!state) return kResultFalse;
 
     // Write parameter values
-    // No parameters
+        // No parameters to write
 
     return kResultOk;
 }
 
-// Factory function for the processor
-FUnknown* createFlutterReverbProcessor(void*) {
-    return (IAudioProcessor*)new FlutterReverbProcessor();
+tresult FlutterReverbProcessor::getControllerClassId(TUID classId) {
+    memcpy(classId, kFlutterReverbControllerUID, sizeof(TUID));
+    return kResultTrue;
+}
+
+// Factory functions in proper namespace  
+namespace Steinberg {
+namespace Vst {
+namespace FlutterReverb {
+    FUnknown* createProcessorInstance(void*) {
+        return (IAudioProcessor*)new FlutterReverbProcessor();
+    }
+}
+}
 }

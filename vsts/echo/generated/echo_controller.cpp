@@ -1,5 +1,5 @@
 // Copyright (c) 2025
-// Auto-generated VST3 controller for echo
+// Auto-generated VST3 controller for Echo
 // This file is generated automatically by dart_vst3_bridge at build time.
 // DO NOT EDIT - any changes will be overwritten.
 
@@ -12,7 +12,7 @@
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
-// Controller for the echo plugin
+// Controller for the Echo plugin
 class EchoController : public EditController {
 public:
     EchoController() = default;
@@ -21,7 +21,15 @@ public:
         tresult result = EditController::initialize(context);
         if (result != kResultTrue) return result;
 
-        // No parameters
+        // Add parameters to controller
+    parameters.addParameter(STR16("Delaytime"), STR16("0ms to 1000ms"), 
+                            0, 0.5, ParameterInfo::kCanAutomate, 0);
+    parameters.addParameter(STR16("Feedback"), STR16("0% = single echo, 100% = infinite"), 
+                            0, 0.3, ParameterInfo::kCanAutomate, 1);
+    parameters.addParameter(STR16("Mix"), STR16("0% = dry only, 100% = wet only"), 
+                            0, 0.5, ParameterInfo::kCanAutomate, 2);
+    parameters.addParameter(STR16("Bypass"), STR16(""), 
+                            0, 0.0, ParameterInfo::kCanAutomate, 3);
 
         return kResultTrue;
     }
@@ -30,7 +38,7 @@ public:
         if (!state) return kResultFalse;
 
         // Read parameter values from processor state
-        for (int32 i = 0; i < 0; ++i) {
+        for (int32 i = 0; i < 4; ++i) {
             double value = 0.0;
             int32 bytesRead = 0;
             if (state->read(&value, sizeof(value), &bytesRead) == kResultTrue) {
@@ -49,7 +57,7 @@ public:
         if (!state) return kResultFalse;
 
         // Write current parameter values
-        for (int32 i = 0; i < 0; ++i) {
+        for (int32 i = 0; i < 4; ++i) {
             double value = getParamNormalized(i);
             int32 bytesWritten = 0;
             state->write(&value, sizeof(value), &bytesWritten);
@@ -60,13 +68,13 @@ public:
 
     // Convert normalized parameter values to display strings
     tresult PLUGIN_API getParamStringByValue(ParamID id, ParamValue valueNormalized, String128 string) override {
-        // No parameters to convert
+        return false; // Not implemented
         return EditController::getParamStringByValue(id, valueNormalized, string);
     }
 
     // Convert display strings to normalized parameter values  
     tresult PLUGIN_API getParamValueByString(ParamID id, TChar* string, ParamValue& valueNormalized) override {
-        // No parameters to convert
+        return false; // Not implemented
         return EditController::getParamValueByString(id, string, valueNormalized);
     }
 

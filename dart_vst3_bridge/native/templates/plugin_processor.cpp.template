@@ -5,7 +5,13 @@
 
 #include "../include/{{PLUGIN_ID}}_ids.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "pluginterfaces/base/ibstream.h"
 #include "public.sdk/source/vst/vstaudioeffect.h"
+#include "base/source/fstreamer.h"
+#include "dart_vst3_bridge.h"
+#include <cstring>
+#include <stdexcept>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -25,16 +31,33 @@ public:
                                           SpeakerArrangement* outputs, int32 numOuts) override;
     tresult PLUGIN_API setState(IBStream* state) override;
     tresult PLUGIN_API getState(IBStream* state) override;
+    tresult PLUGIN_API getControllerClassId(TUID classId) override;
 
 private:
 {{PARAMETER_VARIABLES}}
     double sampleRate = 44100.0;
     
-    // Plugin-specific processing state
-    // TODO: Add your DSP state variables here or in Dart callback
+    // Dart VST3 bridge instance
+    DartVST3Instance* dartInstance = nullptr;
 };
 
 {{PLUGIN_CLASS_NAME}}Processor::{{PLUGIN_CLASS_NAME}}Processor() {
+    setControllerClass(k{{PLUGIN_CLASS_NAME}}ControllerUID);
+    
+    // CRITICAL ARCHITECTURE PROBLEM: This VST3 plugin requires Dart runtime!
+    // The current architecture assumes the VST3 is loaded by a Dart application,
+    // but DAWs like Ableton don't have Dart runtime.
+    //
+    // TODO: Either embed Dart VM in this plugin OR redesign the bridge architecture
+    // For now, create instance but expect it to fail during audio processing
+    dartInstance = dart_vst3_create_instance("{{PLUGIN_ID}}");
+    
+    if (dartInstance == nullptr) {
+        // Log the issue but don't crash during construction
+        fprintf(stderr, "WARNING: Failed to create Dart VST3 instance for '{{PLUGIN_ID}}'\n");
+        fprintf(stderr, "This plugin requires Dart runtime support which is missing!\n");
+        fflush(stderr);
+    }
 {{PARAMETER_DEFAULTS}}
 }
 
@@ -50,14 +73,25 @@ tresult {{PLUGIN_CLASS_NAME}}Processor::initialize(FUnknown* context) {
 }
 
 tresult {{PLUGIN_CLASS_NAME}}Processor::terminate() {
+    if (dartInstance) {
+        dart_vst3_dispose(dartInstance);
+        dart_vst3_destroy_instance(dartInstance);
+        dartInstance = nullptr;
+    }
     return AudioEffect::terminate();
 }
 
 tresult {{PLUGIN_CLASS_NAME}}Processor::setActive(TBool state) {
     if (state) {
-        // Plugin activated - initialize DSP
+        // Plugin activated - initialize Dart processor
+        if (dartInstance) {
+            dart_vst3_initialize(dartInstance, sampleRate, 512);
+        }
     } else {
-        // Plugin deactivated - cleanup DSP
+        // Plugin deactivated - reset Dart processor
+        if (dartInstance) {
+            dart_vst3_reset(dartInstance);
+        }
     }
     return AudioEffect::setActive(state);
 }
@@ -88,8 +122,9 @@ tresult {{PLUGIN_CLASS_NAME}}Processor::process(ProcessData& data) {
                 int32 numPoints = paramQueue->getPointCount();
                 
                 if (paramQueue->getPoint(numPoints - 1, sampleOffset, value) == kResultTrue) {
-                    switch (paramQueue->getParameterId()) {
-{{PARAMETER_PROCESSING}}
+                    // Forward parameter changes to Dart processor
+                    if (dartInstance) {
+                        dart_vst3_set_parameter(dartInstance, paramQueue->getParameterId(), value);
                     }
                 }
             }
@@ -108,15 +143,17 @@ tresult {{PLUGIN_CLASS_NAME}}Processor::process(ProcessData& data) {
     int32 sampleFrames = data.numSamples;
     
     if (numChannels > 0 && sampleFrames > 0) {
-        // TODO: Call Dart processing function here
-        // For now, just copy input to output (passthrough)
-        for (int32 channel = 0; channel < numChannels && channel < output->numChannels; channel++) {
-            Sample32* inputChannel = input->channelBuffers32[channel];
-            Sample32* outputChannel = output->channelBuffers32[channel];
+        if (dartInstance && numChannels >= 2) {
+            // Process stereo audio through Dart
+            Sample32* inputL = input->channelBuffers32[0];
+            Sample32* inputR = input->channelBuffers32[1];
+            Sample32* outputL = output->channelBuffers32[0];
+            Sample32* outputR = output->channelBuffers32[1];
             
-            if (inputChannel != outputChannel) {
-                memcpy(outputChannel, inputChannel, sampleFrames * sizeof(Sample32));
-            }
+            dart_vst3_process_stereo(dartInstance, inputL, inputR, outputL, outputR, sampleFrames);
+        } else {
+            // NO FALLBACKS! FAIL HARD!
+            throw std::runtime_error("VST3 PROCESSOR CRITICAL FAILURE: Dart instance is null or audio is not stereo! Plugin cannot function without proper Dart processor!");
         }
     }
 
@@ -139,6 +176,11 @@ tresult {{PLUGIN_CLASS_NAME}}Processor::getState(IBStream* state) {
 {{PARAMETER_STATE_WRITE}}
 
     return kResultOk;
+}
+
+tresult {{PLUGIN_CLASS_NAME}}Processor::getControllerClassId(TUID classId) {
+    memcpy(classId, k{{PLUGIN_CLASS_NAME}}ControllerUID, sizeof(TUID));
+    return kResultTrue;
 }
 
 // Factory functions in proper namespace  

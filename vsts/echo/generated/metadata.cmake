@@ -1,0 +1,8 @@
+set(JSON_PLUGIN_NAME "Echo")
+set(JSON_VENDOR "CF")
+set(JSON_VERSION "1.0.0")
+set(JSON_CATEGORY "Fx|Delay")
+set(JSON_BUNDLE_ID "com.cf.echo")
+set(JSON_WEB "https://cf.com")
+set(JSON_EMAIL "info@cf.com")
+set(PARAM_COUNT "4")

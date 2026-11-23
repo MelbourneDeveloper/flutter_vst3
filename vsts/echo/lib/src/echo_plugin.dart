@@ -1,6 +1,7 @@
 import 'echo_processor.dart';
+import 'echo_parameters.dart';
 
-/// Simple Echo Plugin with obvious delay effect
+/// Simple Echo Plugin with obvious delay effect and FAIL HARD validation
 class DartEchoPlugin {
   static const String pluginName = 'Dart Echo';
   static const String vendor = 'Dart Audio';
@@ -8,6 +9,7 @@ class DartEchoPlugin {
   static const String category = 'Effect';
   
   EchoProcessor? _processor;
+  final EchoParameters _parameters = EchoParameters();
   bool _isActive = false;
 
   /// Initialize the plugin
@@ -39,7 +41,7 @@ class DartEchoPlugin {
       'type': 'effect',
       'inputs': 2,
       'outputs': 2,
-      'parameters': 0,
+      'parameters': 4,
       'canProcessReplacing': true,
       'hasEditor': false,
     };
@@ -61,8 +63,17 @@ class DartEchoPlugin {
 
     if (inputL.isEmpty || outputL.isEmpty) return;
 
-    // Process the audio through the echo effect
-    _processor?.processStereo(inputL, inputR, outputL, outputR);
+    // Process the audio through the echo effect with parameters
+    if (_processor == null) {
+      throw StateError('CRITICAL PLUGIN FAILURE: EchoProcessor not initialized!');
+    }
+    
+    // Set aggressive default parameters for testing
+    _parameters.mix = 0.8; // Heavy wet signal
+    _parameters.feedback = 0.7; // Strong feedback
+    _parameters.delayTime = 0.25; // Quarter delay
+    
+    _processor!.processStereo(inputL, inputR, outputL, outputR, _parameters);
   }
 
   /// Dispose resources

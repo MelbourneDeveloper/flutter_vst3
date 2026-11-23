@@ -48,9 +48,9 @@ test: build
 	@echo "Running dart_vst_graph tests..."
 	cd dart_vst_graph && dart test
 
-# Build native library (required for all Dart components)
+# Build native libraries (required for all Dart components)
 native: clean-native
-	@echo "Building native library..."
+	@echo "Building native libraries..."
 	@if [ -z "$(VST3_SDK_DIR)" ]; then \
 		if [ -d "vst3sdk" ]; then \
 			export VST3_SDK_DIR="$(shell pwd)/vst3sdk"; \
@@ -64,20 +64,31 @@ native: clean-native
 			exit 1; \
 		fi; \
 	fi
+	@echo "Building dart_vst_host library..."
 	@if [ -d "/workspace" ]; then \
-		mkdir -p /workspace/native/build; \
-		cd /workspace/native/build && VST3_SDK_DIR=$${VST3_SDK_DIR:-/workspace/vst3sdk} cmake .. && make; \
-		cp /workspace/native/build/libdart_vst_host.* /workspace/ 2>/dev/null || true; \
-		cp /workspace/native/build/libdart_vst_host.* /workspace/dart_vst_host/ 2>/dev/null || true; \
-		cp /workspace/native/build/libdart_vst_host.* /workspace/dart_vst_graph/ 2>/dev/null || true; \
+		mkdir -p /workspace/dart_vst_host/native/build; \
+		cd /workspace/dart_vst_host/native/build && VST3_SDK_DIR=$${VST3_SDK_DIR:-/workspace/vst3sdk} cmake .. && make; \
+		cp /workspace/dart_vst_host/native/build/libdart_vst_host.* /workspace/ 2>/dev/null || true; \
+		cp /workspace/dart_vst_host/native/build/libdart_vst_host.* /workspace/dart_vst_host/ 2>/dev/null || true; \
 	else \
-		mkdir -p native/build; \
-		cd native/build && VST3_SDK_DIR=$${VST3_SDK_DIR:-$(shell pwd)/vst3sdk} cmake .. && make; \
-		cp native/build/libdart_vst_host.* . 2>/dev/null || true; \
-		cp native/build/libdart_vst_host.* dart_vst_host/ 2>/dev/null || true; \
-		cp native/build/libdart_vst_host.* dart_vst_graph/ 2>/dev/null || true; \
+		mkdir -p dart_vst_host/native/build; \
+		cd dart_vst_host/native/build && VST3_SDK_DIR=$${VST3_SDK_DIR:-$(shell pwd)/vst3sdk} cmake .. && make; \
+		cp dart_vst_host/native/build/libdart_vst_host.* . 2>/dev/null || true; \
+		cp dart_vst_host/native/build/libdart_vst_host.* dart_vst_host/ 2>/dev/null || true; \
 	fi
-	@echo "Native library built and copied to required locations"
+	@echo "Building dart_vst_graph library..."
+	@if [ -d "/workspace" ]; then \
+		mkdir -p /workspace/dart_vst_graph/native/build; \
+		cd /workspace/dart_vst_graph/native/build && VST3_SDK_DIR=$${VST3_SDK_DIR:-/workspace/vst3sdk} cmake .. && make; \
+		cp /workspace/dart_vst_graph/native/build/libdart_vst_graph.* /workspace/ 2>/dev/null || true; \
+		cp /workspace/dart_vst_graph/native/build/libdart_vst_graph.* /workspace/dart_vst_graph/ 2>/dev/null || true; \
+	else \
+		mkdir -p dart_vst_graph/native/build; \
+		cd dart_vst_graph/native/build && VST3_SDK_DIR=$${VST3_SDK_DIR:-$(shell pwd)/vst3sdk} cmake .. && make; \
+		cp dart_vst_graph/native/build/libdart_vst_graph.* . 2>/dev/null || true; \
+		cp dart_vst_graph/native/build/libdart_vst_graph.* dart_vst_graph/ 2>/dev/null || true; \
+	fi
+	@echo "Native libraries built and copied to required locations"
 
 # Build all VST3 plugins
 plugin: native clean-plugin
@@ -154,15 +165,17 @@ clean: clean-native clean-plugin
 	rm -f libdart_vst_host.*
 	rm -f *.dylib *.so *.dll
 	rm -f dart_vst_host/libdart_vst_host.*
-	rm -f dart_vst_graph/libdart_vst_host.*
+	rm -f dart_vst_graph/libdart_vst_graph.*
 
-# Clean native library build
+# Clean native library builds
 clean-native:
-	@echo "Cleaning native build..."
+	@echo "Cleaning native builds..."
 	@if [ -d "/workspace" ]; then \
-		rm -rf /workspace/native/build; \
+		rm -rf /workspace/dart_vst_host/native/build; \
+		rm -rf /workspace/dart_vst_graph/native/build; \
 	else \
-		rm -rf native/build; \
+		rm -rf dart_vst_host/native/build; \
+		rm -rf dart_vst_graph/native/build; \
 	fi
 
 # Clean plugin builds

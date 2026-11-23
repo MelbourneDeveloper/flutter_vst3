@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import '../lib/src/echo_processor.dart';
+import '../lib/src/echo_parameters.dart';
 import '../lib/src/echo_plugin.dart';
 
 void main() {
@@ -14,13 +15,17 @@ void main() {
     test('processes stereo audio without crashing', () {
       final processor = EchoProcessor();
       processor.initialize(44100.0, 512);
+      final parameters = EchoParameters();
+      parameters.mix = 0.8; // High mix for obvious effect
+      parameters.feedback = 0.7; // High feedback
+      parameters.delayTime = 0.3; // Medium delay
       
       final inputL = List.filled(128, 0.5);
       final inputR = List.filled(128, 0.3);
       final outputL = List.filled(128, 0.0);
       final outputR = List.filled(128, 0.0);
       
-      processor.processStereo(inputL, inputR, outputL, outputR);
+      processor.processStereo(inputL, inputR, outputL, outputR, parameters);
       
       // Should produce some output (not all zeros due to dry signal)
       expect(outputL.any((sample) => sample != 0.0), isTrue);
@@ -30,18 +35,22 @@ void main() {
     test('produces obvious echo effect', () {
       final processor = EchoProcessor();
       processor.initialize(44100.0, 512);
+      final parameters = EchoParameters();
+      parameters.mix = 0.9; // EXTREME mix for testing
+      parameters.feedback = 0.8; // High feedback
+      parameters.delayTime = 0.2; // Fast delay
       
       // Process silence first to clear buffers
       final silence = List.filled(128, 0.0);
       final output = List.filled(128, 0.0);
-      processor.processStereo(silence, silence, output, output);
+      processor.processStereo(silence, silence, output, output, parameters);
       
       // Now process a short impulse
       final impulse = List.filled(128, 0.0);
       impulse[0] = 1.0; // Single sample impulse
       final impulseOutput = List.filled(128, 0.0);
       
-      processor.processStereo(impulse, impulse, impulseOutput, impulseOutput);
+      processor.processStereo(impulse, impulse, impulseOutput, impulseOutput, parameters);
       
       // Should have dry signal at start
       expect(impulseOutput[0], greaterThan(0.0));
@@ -54,9 +63,11 @@ void main() {
       processor.reset();
       
       // After reset, should still work
+      final parameters = EchoParameters();
+      parameters.mix = 0.5; // Moderate settings
       final input = List.filled(128, 0.1);
       final output = List.filled(128, 0.0);
-      processor.processStereo(input, input, output, output);
+      processor.processStereo(input, input, output, output, parameters);
       
       expect(output.any((sample) => sample != 0.0), isTrue);
     });
@@ -76,7 +87,7 @@ void main() {
       expect(info['vendor'], equals('Dart Audio'));
       expect(info['inputs'], equals(2));
       expect(info['outputs'], equals(2));
-      expect(info['parameters'], equals(0));
+      expect(info['parameters'], equals(4)); // Now has 4 parameters
     });
     
     test('can process audio without crashing', () {

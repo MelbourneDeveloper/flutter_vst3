@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(dart_vst_host LANGUAGES CXX)
 
-# Build the combined VST host and graph into a single shared
-# library. When consuming from Dart you will need to load
+# Build the VST host library for loading and controlling VST3 plugins.
+# When consuming from Dart you will need to load
 # libdart_vst_host.{so,dylib,dll} from your application.
 
 set(CMAKE_CXX_STANDARD 17)
@@ -63,13 +63,9 @@ include_directories(
   ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-# List source files. Both the core host and graph are built into
-# the same library to simplify linking from Dart. Also includes
-# the dart_reverb_bridge for flutter_reverb VST3 plugin support.
+# List source files. This library provides VST3 plugin hosting functionality.
 add_library(dart_vst_host SHARED
   src/dart_vst_host.cpp
-  src/graph.cpp
-  src/dart_reverb_bridge.cpp
   ${VST3_BASE_SOURCES}
   ${VST3_SDK_SOURCES}
 )

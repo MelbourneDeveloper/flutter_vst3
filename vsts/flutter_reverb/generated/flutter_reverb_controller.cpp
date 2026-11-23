@@ -1,5 +1,5 @@
 // Copyright (c) 2025
-// Auto-generated VST3 controller for Reverb
+// Auto-generated VST3 controller for Flutter Reverb
 // This file is generated automatically by dart_vst3_bridge at build time.
 // DO NOT EDIT - any changes will be overwritten.
 
@@ -12,7 +12,7 @@
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
-// Controller for the Reverb plugin
+// Controller for the Flutter Reverb plugin
 class FlutterReverbController : public EditController {
 public:
     FlutterReverbController() = default;
@@ -60,13 +60,13 @@ public:
 
     // Convert normalized parameter values to display strings
     tresult PLUGIN_API getParamStringByValue(ParamID id, ParamValue valueNormalized, String128 string) override {
-        // No parameters
+        // No parameters to convert
         return EditController::getParamStringByValue(id, valueNormalized, string);
     }
 
     // Convert display strings to normalized parameter values  
     tresult PLUGIN_API getParamValueByString(ParamID id, TChar* string, ParamValue& valueNormalized) override {
-        // No parameters
+        // No parameters to convert
         return EditController::getParamValueByString(id, string, valueNormalized);
     }
 
@@ -81,7 +81,13 @@ public:
     }
 };
 
-// Factory function for the controller
-FUnknown* createFlutterReverbController(void*) {
-    return (IEditController*)new FlutterReverbController();
+// Factory functions in proper namespace
+namespace Steinberg {
+namespace Vst {
+namespace FlutterReverb {
+    FUnknown* createControllerInstance(void*) {
+        return (IEditController*)new FlutterReverbController();
+    }
+}
+}
 }
