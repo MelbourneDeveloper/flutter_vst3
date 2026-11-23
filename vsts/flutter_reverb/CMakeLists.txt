@@ -24,7 +24,7 @@ include(../../dart_vst3_bridge/native/cmake/VST3Bridge.cmake)
 
 # Create the VST3 plugin using auto-generated code from Dart definitions
 # The bridge will auto-generate all C++ files from lib/src/reverb_parameters.dart
-add_dart_vst3_plugin(flutter_reverb reverb_parameters.dart
+add_dart_vst3_plugin(flutter_reverb lib/src/flutter_reverb_parameters.dart
     BUNDLE_IDENTIFIER "com.yourcompany.vst3.flutterreverb"
     COMPANY_NAME "Your Company"
     PLUGIN_NAME "Flutter Reverb"

@@ -1,5 +1,5 @@
 // Copyright (c) 2025
-// Auto-generated VST3 processor for Flutter Reverb
+// Auto-generated VST3 processor for Flutter Reverb using AOT-compiled Dart code
 // This file is generated automatically by dart_vst3_bridge at build time.
 // DO NOT EDIT - any changes will be overwritten.
 
@@ -9,7 +9,15 @@
 #include "pluginterfaces/base/ibstream.h"
 #include "public.sdk/source/vst/vstaudioeffect.h"
 #include "base/source/fstreamer.h"
-#include "dart_vst3_bridge.h"
+// Using native AOT-compiled Dart processor - NO FFI BRIDGE!
+extern "C" {
+    void flutter_reverb_native_initialize(double sample_rate, int max_block_size);
+    void flutter_reverb_native_process_stereo(float* inputL, float* inputR, float* outputL, float* outputR, int samples);
+    void flutter_reverb_native_set_parameter(int param_id, double value);
+    double flutter_reverb_native_get_parameter(int param_id);
+    void flutter_reverb_native_reset();
+    void flutter_reverb_native_dispose();
+}
 #include <cstring>
 #include <stdexcept>
 
@@ -34,19 +42,25 @@ public:
     tresult PLUGIN_API getControllerClassId(TUID classId) override;
 
 private:
-
+    double roomSize = 0.5;
+    double damping = 0.5;
+    double wetLevel = 0.3;
+    double dryLevel = 0.7;
     double sampleRate = 44100.0;
     
-    // Dart VST3 bridge instance
-    DartVST3Instance* dartInstance = nullptr;
+    // Native AOT processor - NO MORE DART RUNTIME DEPENDENCY!
+    bool nativeProcessorInitialized = false;
 };
 
 FlutterReverbProcessor::FlutterReverbProcessor() {
     setControllerClass(kFlutterReverbControllerUID);
     
-    // Create Dart VST3 bridge instance
-    dartInstance = dart_vst3_create_instance("flutter_reverb");
-        // Initialize with defaults
+    // ARCHITECTURE FIXED: Using AOT-compiled native Dart code - NO RUNTIME DEPENDENCY!
+    nativeProcessorInitialized = false;
+    roomSize = 0.5;
+    damping = 0.5;
+    wetLevel = 0.3;
+    dryLevel = 0.7;
 }
 
 tresult FlutterReverbProcessor::initialize(FUnknown* context) {
@@ -61,24 +75,35 @@ tresult FlutterReverbProcessor::initialize(FUnknown* context) {
 }
 
 tresult FlutterReverbProcessor::terminate() {
-    if (dartInstance) {
-        dart_vst3_dispose(dartInstance);
-        dart_vst3_destroy_instance(dartInstance);
-        dartInstance = nullptr;
+    if (nativeProcessorInitialized) {
+        flutter_reverb_native_dispose();
+        nativeProcessorInitialized = false;
     }
     return AudioEffect::terminate();
 }
 
 tresult FlutterReverbProcessor::setActive(TBool state) {
     if (state) {
-        // Plugin activated - initialize Dart processor
-        if (dartInstance) {
-            dart_vst3_initialize(dartInstance, sampleRate, 512);
+        // Plugin activated - TRY to initialize native AOT processor and FAIL HARD if it doesn't work
+        try {
+            flutter_reverb_native_initialize(sampleRate, 512);
+            nativeProcessorInitialized = true;
+        } catch (const std::exception& e) {
+            // FAIL HARD! CRASH THE WHOLE DAW!
+            fprintf(stderr, "flutter_reverb CRITICAL FAILURE: AOT processor initialization failed: %s\n", e.what());
+            fprintf(stderr, "THIS PLUGIN REQUIRES WORKING AOT COMPILATION!\n");
+            fflush(stderr);
+            abort(); // CRASH THE DAW - NO SILENT FAILURES!
         }
     } else {
-        // Plugin deactivated - reset Dart processor
-        if (dartInstance) {
-            dart_vst3_reset(dartInstance);
+        // Plugin deactivated - reset native processor
+        if (nativeProcessorInitialized) {
+            try {
+                flutter_reverb_native_reset();
+            } catch (...) {
+                // Even cleanup failures should crash
+                abort();
+            }
         }
     }
     return AudioEffect::setActive(state);
@@ -110,9 +135,9 @@ tresult FlutterReverbProcessor::process(ProcessData& data) {
                 int32 numPoints = paramQueue->getPointCount();
                 
                 if (paramQueue->getPoint(numPoints - 1, sampleOffset, value) == kResultTrue) {
-                    // Forward parameter changes to Dart processor
-                    if (dartInstance) {
-                        dart_vst3_set_parameter(dartInstance, paramQueue->getParameterId(), value);
+                    // Forward parameter changes to native AOT processor
+                    if (nativeProcessorInitialized) {
+                        flutter_reverb_native_set_parameter(paramQueue->getParameterId(), value);
                     }
                 }
             }
@@ -131,17 +156,28 @@ tresult FlutterReverbProcessor::process(ProcessData& data) {
     int32 sampleFrames = data.numSamples;
     
     if (numChannels > 0 && sampleFrames > 0) {
-        if (dartInstance && numChannels >= 2) {
-            // Process stereo audio through Dart
+        if (nativeProcessorInitialized && numChannels >= 2) {
+            // Process stereo audio through AOT-compiled native Dart code - ZERO FFI OVERHEAD!
             Sample32* inputL = input->channelBuffers32[0];
             Sample32* inputR = input->channelBuffers32[1];
             Sample32* outputL = output->channelBuffers32[0];
             Sample32* outputR = output->channelBuffers32[1];
             
-            dart_vst3_process_stereo(dartInstance, inputL, inputR, outputL, outputR, sampleFrames);
+            try {
+                flutter_reverb_native_process_stereo(inputL, inputR, outputL, outputR, sampleFrames);
+            } catch (const std::exception& e) {
+                // FAIL HARD! CRASH THE WHOLE DAW!
+                fprintf(stderr, "flutter_reverb CRITICAL FAILURE: Audio processing failed: %s\n", e.what());
+                fflush(stderr);
+                abort(); // CRASH THE DAW - NO SILENT FAILURES!
+            }
         } else {
-            // NO FALLBACKS! FAIL HARD!
-            throw std::runtime_error("VST3 PROCESSOR CRITICAL FAILURE: Dart instance is null or audio is not stereo! Plugin cannot function without proper Dart processor!");
+            // NO FALLBACKS! FAIL HARD! CRASH THE DAW!
+            fprintf(stderr, "VST3 PROCESSOR CRITICAL FAILURE: Native AOT processor not initialized or audio is not stereo!\n");
+            fprintf(stderr, "nativeProcessorInitialized: %s, numChannels: %d\n", 
+                   nativeProcessorInitialized ? "true" : "false", numChannels);
+            fflush(stderr);
+            abort(); // CRASH THE WHOLE DAW!
         }
     }
 
@@ -152,7 +188,15 @@ tresult FlutterReverbProcessor::setState(IBStream* state) {
     if (!state) return kResultFalse;
 
     // Read parameter values
-        // No parameters to read
+    int32 bytesRead = 0;
+    // Read roomSize
+    if (state->read(&roomSize, sizeof(roomSize), &bytesRead) != kResultTrue) return kResultFalse;
+    // Read damping
+    if (state->read(&damping, sizeof(damping), &bytesRead) != kResultTrue) return kResultFalse;
+    // Read wetLevel
+    if (state->read(&wetLevel, sizeof(wetLevel), &bytesRead) != kResultTrue) return kResultFalse;
+    // Read dryLevel
+    if (state->read(&dryLevel, sizeof(dryLevel), &bytesRead) != kResultTrue) return kResultFalse;
 
     return kResultOk;
 }
@@ -161,7 +205,15 @@ tresult FlutterReverbProcessor::getState(IBStream* state) {
     if (!state) return kResultFalse;
 
     // Write parameter values
-        // No parameters to write
+    int32 bytesWritten = 0;
+    // Write roomSize
+    if (state->write(&roomSize, sizeof(roomSize), &bytesWritten) != kResultTrue) return kResultFalse;
+    // Write damping
+    if (state->write(&damping, sizeof(damping), &bytesWritten) != kResultTrue) return kResultFalse;
+    // Write wetLevel
+    if (state->write(&wetLevel, sizeof(wetLevel), &bytesWritten) != kResultTrue) return kResultFalse;
+    // Write dryLevel
+    if (state->write(&dryLevel, sizeof(dryLevel), &bytesWritten) != kResultTrue) return kResultFalse;
 
     return kResultOk;
 }

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'reverb_plugin.dart';
-import 'reverb_parameters.dart';
+import 'flutter_reverb_parameters.dart';
 
 /// Pure Dart UI controller for the unified Dart Reverb Plugin
 /// This provides a programmatic interface without Flutter dependencies

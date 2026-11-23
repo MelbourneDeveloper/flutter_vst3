@@ -10,10 +10,10 @@ all: reverb
 build: native plugin dart-deps flutter-deps reverb-vst
 
 # Build the Flutter Dart Reverb VST3 plugin
-reverb: native reverb-deps
+reverb: reverb-deps
 	@echo "Building Flutter Dart Reverb VST3 plugin..."
 	@mkdir -p vsts/flutter_reverb/build
-	@cd vsts/flutter_reverb/build && cmake .. && make
+	@cd vsts/flutter_reverb/build && cmake -DCMAKE_BUILD_TYPE=Release .. && make -j$(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)
 	@echo "✅ VST3 plugin built: vsts/flutter_reverb/build/VST3/Release/flutter_reverb.vst3"
 
 # Alias for reverb

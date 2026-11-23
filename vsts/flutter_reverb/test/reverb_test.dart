@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import '../lib/src/reverb_plugin.dart';
-import '../lib/src/reverb_parameters.dart';
+import '../lib/src/flutter_reverb_parameters.dart';
 import '../lib/src/reverb_processor.dart';
 
 /// Comprehensive test suite for the unified Flutter Reverb package

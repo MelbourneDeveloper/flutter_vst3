@@ -1,5 +1,5 @@
 import 'reverb_processor.dart';
-import 'reverb_parameters.dart';
+import 'flutter_reverb_parameters.dart';
 
 /// Unified Dart Reverb Plugin combining VST and VST3 functionality
 class DartReverbPlugin {

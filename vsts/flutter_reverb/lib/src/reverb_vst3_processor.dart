@@ -1,6 +1,6 @@
 import 'package:dart_vst3_bridge/dart_vst3_bridge.dart';
 import 'reverb_processor.dart';
-import 'reverb_parameters.dart';
+import 'flutter_reverb_parameters.dart';
 
 /// VST3 processor adapter for the Flutter Reverb plugin
 /// This connects the pure Dart reverb processor to the VST3 bridge

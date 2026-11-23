@@ -16,7 +16,7 @@ void main() {
   VST3Bridge.registerProcessor(ReverbVST3Processor());
   
   // Register VST3 callbacks with C++ layer
-  registerVST3Callbacks();
+  registerVST3Callbacks(pluginId: 'flutter_reverb');
 }
 
 /// Entry point called from C++ when VST3 plugin initializes

@@ -1,21 +1,17 @@
-// Copyright (c) 2025
-// Auto-generated plugin IDs and parameters for Reverb
-// This file is generated automatically by dart_vst3_bridge at build time.
-// DO NOT EDIT - any changes will be overwritten.
-
 #pragma once
-
 #include "pluginterfaces/base/funknown.h"
-#include "pluginterfaces/vst/vsttypes.h"
 
 using namespace Steinberg;
 
-// Plugin UIDs (generated from plugin name and company)
-static const FUID kFlutterReverbProcessorUID(0x7120A915, 0xC8212708, 0x93B368D6, 0xB388D7A4);
-static const FUID kFlutterReverbControllerUID(0x1ABAC0B3, 0xD582DFA4, 0xA5FCF318, 0x77AABE59);
-
-// Parameter IDs
-enum {
-    // No parameters
-    kFlutterReverbParamCount = 0
+// Parameter IDs for Flutter Reverb
+enum FlutterReverbParameters {
+    kRoomsizeParam = 0,
+    kDampingParam = 1,
+    kWetlevelParam = 2,
+    kDrylevelParam = 3,
+    kNumParameters = 4
 };
+
+// Plugin UIDs as proper FUID objects (generate proper GUIDs in production)
+static const FUID kFlutterReverbProcessorUID(0xF9D0C991, 0x074C8404, 0x4D825FC5, 0x21E8F92B);
+static const FUID kFlutterReverbControllerUID(0xA0115732, 0x16F06596, 0x4B9846B6, 0x007933D0);

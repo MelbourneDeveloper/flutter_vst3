@@ -5,7 +5,7 @@
 /// infrastructure, providing professional audio plugin development in Dart.
 library flutter_reverb;
 
-export 'src/reverb_parameters.dart';
+export 'src/flutter_reverb_parameters.dart';
 export 'src/reverb_processor.dart';
 export 'src/reverb_plugin.dart';
 export 'src/reverb_ui.dart';
