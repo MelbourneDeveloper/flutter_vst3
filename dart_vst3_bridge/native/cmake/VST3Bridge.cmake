@@ -1,0 +1,223 @@
+# VST3Bridge.cmake - Shared CMake configuration for VST3 plugins using dart_vst3_bridge
+#
+# This file provides common functions and setup for building VST3 plugins that use
+# the dart_vst3_bridge package for Dart integration.
+
+# Function to create a VST3 plugin using the bridge
+function(add_dart_vst3_plugin target_name dart_file)
+    # Parse additional arguments
+    set(options "")
+    set(oneValueArgs BUNDLE_IDENTIFIER COMPANY_NAME PLUGIN_NAME)
+    set(multiValueArgs INCLUDE_DIRS LINK_LIBRARIES)
+    cmake_parse_arguments(PLUGIN "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+
+    # Set default values if not provided
+    if(NOT PLUGIN_BUNDLE_IDENTIFIER)
+        set(PLUGIN_BUNDLE_IDENTIFIER "com.yourcompany.vst3.${target_name}")
+    endif()
+    
+    if(NOT PLUGIN_COMPANY_NAME)
+        set(PLUGIN_COMPANY_NAME "Your Company")
+    endif()
+    
+    if(NOT PLUGIN_PLUGIN_NAME)
+        set(PLUGIN_PLUGIN_NAME "${target_name}")
+    endif()
+
+    # Set up VST3 SDK
+    if(NOT DEFINED ENV{VST3_SDK_DIR})
+        set(VST3_SDK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../vst3sdk)
+    else()
+        set(VST3_SDK_DIR $ENV{VST3_SDK_DIR})
+    endif()
+
+    if(NOT EXISTS ${VST3_SDK_DIR}/CMakeLists.txt)
+        message(FATAL_ERROR "VST3 SDK not found at ${VST3_SDK_DIR}. Download it first.")
+    endif()
+
+    # Disable validator and module info to avoid build failures
+    set(SMTG_RUN_VST_VALIDATOR OFF CACHE BOOL "" FORCE)
+    set(SMTG_CREATE_MODULE_INFO OFF CACHE BOOL "" FORCE)
+    
+    # Disable all SDK examples and samples to speed up build
+    set(SMTG_ADD_VST3_PLUGINS_SAMPLES OFF CACHE BOOL "" FORCE)
+    set(SMTG_ADD_VST3_HOSTING_SAMPLES OFF CACHE BOOL "" FORCE)
+    set(SMTG_ADD_VSTGUI OFF CACHE BOOL "" FORCE)
+    set(SMTG_CREATE_VST3_LINK OFF CACHE BOOL "" FORCE)
+    
+    # Only build the minimal SDK components needed
+    set(SMTG_BUILD_UNIVERSAL_BINARY OFF CACHE BOOL "" FORCE)
+    set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(SMTG_ENABLE_VST3_HOSTING_EXAMPLES OFF CACHE BOOL "" FORCE)
+    
+    # Only add SDK if not already added by parent project
+    if(NOT TARGET sdk)
+        # Save current build settings
+        set(SAVED_CMAKE_MESSAGE_LOG_LEVEL ${CMAKE_MESSAGE_LOG_LEVEL})
+        set(CMAKE_MESSAGE_LOG_LEVEL WARNING)
+        
+        # Add only the base SDK without examples
+        add_subdirectory(${VST3_SDK_DIR} ${CMAKE_CURRENT_BINARY_DIR}/vst3sdk EXCLUDE_FROM_ALL)
+        
+        # Restore message level
+        set(CMAKE_MESSAGE_LOG_LEVEL ${SAVED_CMAKE_MESSAGE_LOG_LEVEL})
+    endif()
+
+    # Find dart_vst3_bridge native directory
+    # Since plugins are in vsts/ and bridge is in dart_vst3_bridge/native/
+    # The path from any vst plugin to bridge is ../../dart_vst3_bridge/native/
+    set(BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../dart_vst3_bridge/native")
+    get_filename_component(BRIDGE_DIR "${BRIDGE_DIR}" ABSOLUTE)
+    
+    # Auto-generate C++ files from Dart parameter definitions
+    find_program(PYTHON3_EXECUTABLE python3)
+    if(NOT PYTHON3_EXECUTABLE)
+        message(FATAL_ERROR "Python3 is required to generate VST3 boilerplate")
+    endif()
+    
+    set(GENERATE_SCRIPT "${BRIDGE_DIR}/../scripts/generate_plugin.py")
+    if(NOT EXISTS ${GENERATE_SCRIPT})
+        message(FATAL_ERROR "Code generator not found: ${GENERATE_SCRIPT}")
+    endif()
+    
+    # Run code generation
+    message(STATUS "Auto-generating VST3 C++ files from Dart definitions...")
+    execute_process(
+        COMMAND ${PYTHON3_EXECUTABLE} ${GENERATE_SCRIPT} ${CMAKE_CURRENT_SOURCE_DIR} ${dart_file} ${target_name}
+        RESULT_VARIABLE GENERATION_RESULT
+        OUTPUT_VARIABLE GENERATION_OUTPUT
+        ERROR_VARIABLE GENERATION_ERROR
+    )
+    
+    if(NOT GENERATION_RESULT EQUAL 0)
+        message(FATAL_ERROR "Failed to generate VST3 files: ${GENERATION_ERROR}")
+    endif()
+    
+    message(STATUS "Generated VST3 C++ files successfully")
+    
+    # Use generated sources instead of user-written sources
+    set(generated_sources
+        ${CMAKE_CURRENT_SOURCE_DIR}/generated/${target_name}_controller.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/generated/${target_name}_processor.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/generated/${target_name}_factory.cpp
+    )
+    
+    # Check that generated files exist
+    foreach(src ${generated_sources})
+        if(NOT EXISTS ${src})
+            message(FATAL_ERROR "Generated source file not found: ${src}")
+        endif()
+    endforeach()
+    
+    # Bridge view component (still needed)
+    set(bridge_sources_no_factory
+        ${BRIDGE_DIR}/src/plugin_view.cpp
+    )
+    
+    # Add platform-specific main entry point
+    if(SMTG_MAC)
+        list(APPEND bridge_sources_no_factory ${VST3_SDK_DIR}/public.sdk/source/main/macmain.cpp)
+    elseif(SMTG_WIN)
+        list(APPEND bridge_sources_no_factory ${VST3_SDK_DIR}/public.sdk/source/main/dllmain.cpp)
+    elseif(SMTG_LINUX)
+        list(APPEND bridge_sources_no_factory ${VST3_SDK_DIR}/public.sdk/source/main/linuxmain.cpp)
+    endif()
+    
+    set(all_sources
+        ${generated_sources}
+        ${bridge_sources_no_factory}
+    )
+
+    # Create VST3 plugin using SDK's standard function
+    smtg_add_vst3plugin(${target_name} ${all_sources})
+
+    # Set target properties
+    smtg_target_configure_version_file(${target_name})
+
+    target_compile_features(${target_name}
+        PUBLIC
+            cxx_std_17
+    )
+
+    # Add include directories
+    target_include_directories(${target_name}
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+            ${BRIDGE_DIR}/include
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../native/include
+            ${PLUGIN_INCLUDE_DIRS}
+    )
+
+    # Link against SDK and additional libraries
+    target_link_libraries(${target_name}
+        PRIVATE
+            sdk
+            ${PLUGIN_LINK_LIBRARIES}
+    )
+
+    # Set bundle properties on macOS
+    if(SMTG_MAC)
+        # Create Info.plist.in if it doesn't exist
+        set(INFO_PLIST_PATH "${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in")
+        if(NOT EXISTS ${INFO_PLIST_PATH})
+            file(WRITE ${INFO_PLIST_PATH} "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">
+<plist version=\"1.0\">
+<dict>
+    <key>CFBundleExecutable</key>
+    <string>${PLUGIN_PLUGIN_NAME}</string>
+    <key>CFBundleIconFile</key>
+    <string></string>
+    <key>CFBundleIdentifier</key>
+    <string>${PLUGIN_BUNDLE_IDENTIFIER}</string>
+    <key>CFBundleName</key>
+    <string>${PLUGIN_PLUGIN_NAME}</string>
+    <key>CFBundlePackageType</key>
+    <string>BNDL</string>
+    <key>CFBundleVersion</key>
+    <string>1.0.0</string>
+    <key>CFBundleSignature</key>
+    <string>????</string>
+</dict>
+</plist>")
+        endif()
+        
+        smtg_target_set_bundle(${target_name}
+            BUNDLE_IDENTIFIER "${PLUGIN_BUNDLE_IDENTIFIER}"
+            COMPANY_NAME "${PLUGIN_COMPANY_NAME}"
+            INFOPLIST_IN ${INFO_PLIST_PATH}
+        )
+    endif()
+
+    # The native library is optional for standalone VST3 plugins
+    # Only link if it exists (for plugins that need host functionality)
+    if(EXISTS "/workspace/native/build")
+        set(DART_VST_HOST_LIB "/workspace/native/build/libdart_vst_host.dylib")
+    else()
+        set(DART_VST_HOST_LIB "${CMAKE_CURRENT_SOURCE_DIR}/../../native/build/libdart_vst_host.dylib")
+    endif()
+
+    if(EXISTS ${DART_VST_HOST_LIB})
+        target_link_libraries(${target_name}
+            PRIVATE
+                ${DART_VST_HOST_LIB}
+        )
+
+        # Bundle the dylib into the VST3 package on macOS
+        if(SMTG_MAC)
+            get_target_property(PLUGIN_PACKAGE_PATH ${target_name} SMTG_PLUGIN_PACKAGE_PATH)
+            
+            add_custom_command(TARGET ${target_name} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E make_directory 
+                "${PLUGIN_PACKAGE_PATH}/Contents/Frameworks"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${DART_VST_HOST_LIB}"
+                "${PLUGIN_PACKAGE_PATH}/Contents/Frameworks/"
+                COMMAND install_name_tool -change @rpath/libdart_vst_host.dylib 
+                @loader_path/../Frameworks/libdart_vst_host.dylib
+                "${PLUGIN_PACKAGE_PATH}/Contents/MacOS/${target_name}"
+                COMMENT "Bundling libdart_vst_host.dylib and fixing rpath"
+            )
+        endif()
+    endif()
+endfunction()

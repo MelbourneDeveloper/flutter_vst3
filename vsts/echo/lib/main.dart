@@ -1,32 +1,25 @@
-import 'package:flutter/material.dart';
-import 'ui/echo_ui.dart';
+/// Main entry point for Echo VST3 plugin
+/// 
+/// This file provides the entry point that registers the echo processor
+/// with the VST3 bridge, enabling the pure Dart echo processor to be
+/// called from the VST3 plugin.
 
-/// Entry point for the Echo plugin Flutter GUI.
-@pragma('vm:entry-point')
-void echoMain() {
-  debugPrint('=== [Echo VST3] echoMain launched ===');
-  runApp(const EchoApp());
+import 'package:dart_vst3_bridge/dart_vst3_bridge.dart';
+import 'src/echo_vst3_processor.dart';
+
+/// Initialize the Echo plugin
+/// This must be called when the VST3 plugin is loaded to register
+/// the Dart processor with the VST3 bridge
+void main() {
+  // Register the echo processor with the VST3 bridge
+  VST3Bridge.registerProcessor(EchoVST3Processor());
+  
+  // Register VST3 callbacks with C++ layer
+  registerVST3Callbacks();
 }
 
-void main() => echoMain();
-
-
-/// Root widget for the Echo plugin UI.
-class EchoApp extends StatelessWidget {
-  const EchoApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Echo VST3',
-      theme: ThemeData.dark(useMaterial3: true).copyWith(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF00E5FF),
-          brightness: Brightness.dark,
-        ),
-      ),
-      home: const EchoUI(),
-    );
-  }
+/// Entry point called from C++ when VST3 plugin initializes
+/// This ensures the Dart VM and processor are properly set up
+void initializeDartEcho() {
+  main();
 }

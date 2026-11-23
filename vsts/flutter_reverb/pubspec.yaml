@@ -4,20 +4,19 @@ version: 1.0.0
 publish_to: 'none'
 
 environment:
-  sdk: '>=3.6.0 <4.0.0'
-  flutter: '>=3.27.0'
+  sdk: '>=3.0.0 <4.0.0'
+  flutter: ">=3.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  flutter_vst3:
-    path: ../../flutter_vst3
+  dart_vst3_bridge:
+    path: ../../dart_vst3_bridge
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
-  test: ^1.24.0
 
 flutter:
   uses-material-design: true

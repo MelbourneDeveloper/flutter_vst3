@@ -1,18 +1,10 @@
-# flutter_vst3 Toolkit
+# Dart VST3 Toolkit
 
-**Build professional VST® 3 plugins and hosts with Flutter UI and pure Dart audio processing.**
+**A comprehensive toolkit for building VST3 plugins and hosts in pure Dart and Flutter.**
 
-<img src="VST_Compatible_Logo_Steinberg.png" alt="VST Compatible" width="120">
-
-*VST® is a trademark of Steinberg Media Technologies GmbH, registered in Europe and other countries.*
-
-This toolkit enables developers to create professional VST® 3 audio plugins with modern Flutter UIs while leveraging the power of pure Dart for real-time audio processing. Zero C++ knowledge required.
+This is first and foremost a toolkit for creating VST3 plugins and VST hosts using Dart and Flutter. The toolkit enables developers to build professional audio plugins with modern UI frameworks while leveraging the power of the VST3 ecosystem.
 
 ## Architecture Overview
-
-### VST® 3 Plugin Architecture with Native Dart Executable
-
-The toolkit compiles Dart code to **native machine code executables** that communicate with the VST® 3 wrapper via IPC (Inter-Process Communication). This provides true native performance without requiring the Dart runtime in the DAW.
 
 ```mermaid
 graph TB
@@ -20,14 +12,13 @@ graph TB
         DAW1[Ableton Live]
         DAW2[FL Studio]
         DAW3[Reaper]
-        DAW4[Other VST® 3 Hosts]
+        DAW4[Other VST3 Hosts]
     end
     
-    subgraph "flutter_vst3 Toolkit"
+    subgraph "Dart VST3 Toolkit"
         subgraph "VST Creation"
-            FR[flutter_reverb<br/>Flutter VST® Plugin]
-            ECHO[echo<br/>Flutter VST® Plugin]
-            FVST[flutter_vst3<br/>VST® Building Framework]
+            FR[flutter_reverb<br/>Pure Dart VST]
+            DVST[dart_vst_creator<br/>VST Building Tools]
         end
         
         subgraph "VST Hosting"
@@ -36,20 +27,23 @@ graph TB
         end
         
         subgraph "Native Bridge"
-            NL[C++ VST® 3 Implementation<br/>Built via CMake]
-            PL[VST® 3 Plugin Wrapper<br/>+ IPC to Dart Executable]
+            NL[native/<br/>C++ VST3 Implementation]
+            PL[plugin/<br/>VST3 Plugin Wrapper]
+        end
+        
+        subgraph "UI Layer"
+            FUI[flutter_ui<br/>Desktop Host App]
         end
     end
     
     subgraph "External VSTs"
         VST1[TAL Reverb]
-        VST2[Other VST® 3 Plugins]
+        VST2[Other VST3s]
     end
     
     %% VST Creation Flow
-    FR --> FVST
-    ECHO --> FVST
-    FVST --> PL
+    FR --> DVST
+    DVST --> PL
     PL --> NL
     
     %% VST Hosting Flow  
@@ -58,6 +52,9 @@ graph TB
     DVH --> DVG
     DVG --> NL
     
+    %% UI Integration
+    FUI --> DVH
+    FUI --> DVG
     
     %% DAW Integration
     NL --> DAW1
@@ -66,236 +63,178 @@ graph TB
     NL --> DAW4
     
     style FR fill:#e1f5fe
-    style ECHO fill:#e1f5fe
-    style FVST fill:#e1f5fe
+    style DVST fill:#e1f5fe
     style DVH fill:#fff3e0
     style DVG fill:#fff3e0
     style NL fill:#f3e5f5
     style PL fill:#f3e5f5
 ```
 
-### Native Executable Implementation
-
-```mermaid
-sequenceDiagram
-    participant DAW
-    participant VST3[VST® 3 Plugin (C++)]
-    participant IPC[Binary IPC Protocol]
-    participant DART[Dart Native Executable]
-    participant UI[Flutter UI Window]
-    
-    Note over VST3,UI: Plugin Initialization
-    VST3->>DART: Spawn dart_processor executable
-    DART->>VST3: ACK ready
-    VST3->>UI: Create Flutter window
-    UI->>DART: Connect parameter binding
-    
-    Note over DAW,UI: Audio Processing
-    DAW->>VST3: Process audio buffer
-    VST3->>IPC: Send binary audio data
-    IPC->>DART: Deserialize & process
-    DART->>IPC: Return processed audio
-    IPC->>VST3: Binary response
-    VST3->>DAW: Return processed buffer
-    
-    Note over DAW,UI: Parameter Changes (3-way binding)
-    DAW->>VST3: Set parameter
-    VST3->>DART: Send parameter update
-    DART->>UI: Notify UI of change
-    UI->>UI: Update knobs/sliders
-```
-
 ## Package Overview
 
-### 🎛️ VST® 3 Plugin Creation
+### 🎛️ VST3 Plugin Creation
 
-**Primary Purpose: Build VST® 3 plugins with Flutter UIs that compile to .vst3 bundles**
+**Primary Purpose: Build actual VST3 plugins using Dart/Flutter that compile to .vst3 bundles**
 
-- **`flutter_vst3`** - Complete framework that auto-generates all C++ VST® 3 boilerplate from Dart
-- **`vsts/flutter_reverb`** - Example VST® 3 reverb plugin with native sliders (no standalone Flutter app)  
-- **`vsts/echo`** - Example VST® 3 echo/delay plugin with Flutter UI
-- **Native Executable Compilation** - Dart compiles to native machine code (no runtime required)
+- **`dart_vst3_bridge`** - Generic FFI bridge package for building ANY VST3 plugin in pure Dart
+- **`flutter_reverb`** - Complete VST3 reverb plugin implementation in pure Dart (uses dart_vst3_bridge)
+- **`plugin/`** - C++ VST3 wrapper using Steinberg SDK that hosts Dart code via FFI interop layer
+- **`native/`** - C++ infrastructure providing the bridge between VST3 API and Dart audio processing
 
-### 🎧 VST® Hosting Packages  
+### 🎧 VST Hosting Packages  
 
-**Primary Purpose: Load and control existing VST® 3 plugins from Dart applications**
+**Primary Purpose: Load and control existing VST3 plugins from Dart applications**
 
-- **`dart_vst_host`** - High-level API for loading and controlling VST® 3 plugins
-- **`dart_vst_graph`** - Audio graph system for routing and mixing VST® plugins
+- **`dart_vst_host`** - High-level API for loading and controlling VST3 plugins
+- **`dart_vst_graph`** - Audio graph system for routing and mixing VST plugins with built-in nodes (mixers, splitters, gain)
 
 ### 🔧 Native Infrastructure
 
-- **VST® 3 native components** - C++ implementation using Steinberg VST® 3 SDK (built via CMake)
-- **Plugin wrappers** - VST® 3 plugin wrappers that host Dart audio processing
+- **`native/`** - C++ implementation using Steinberg VST3 SDK
+- **`plugin/`** - VST3 plugin wrapper that hosts the Dart audio graph
+- **`flutter_ui/`** - Desktop Flutter application for interactive testing
 
-## Key Features
+## Use Cases
 
-### Flutter UI + Dart Audio Processing
-- ✅ **Beautiful Flutter UIs** - Modern, reactive plugin interfaces
-- ✅ **Pure Dart DSP** - Write audio algorithms in familiar Dart syntax
-- ✅ **Hot Reload** - Instant UI updates during development
-- ✅ **3-Way Parameter Binding** - DAW ↔ Flutter UI ↔ C++ parameters stay in sync
-- ✅ **Zero C++ Required** - Framework auto-generates all VST® 3 boilerplate
+### 1. Creating VST3 Plugins in Dart/Flutter
 
-### Native Performance
-- ✅ **Native Machine Code** - Dart compiles to native executables
-- ✅ **No Runtime Overhead** - No Dart VM or JIT in production
-- ✅ **Process Isolation** - Plugin crashes won't affect DAW
-- ✅ **Small Binary Size** - Minimal footprint in DAW
+```mermaid
+sequenceDiagram
+    participant Dev as Developer
+    participant FR as flutter_reverb
+    participant CPP as plugin/ (C++ VST3)
+    participant SDK as VST3 SDK
+    participant DAW as DAW
 
-### Cross-Platform Support
-- ✅ **macOS** - Universal binaries (Intel + Apple Silicon)
-- ✅ **Windows** - Native Windows VST® 3 support
-- ✅ **Linux** - Full Linux VST® 3 support (X11 desktop backend for GUI; run with `GDK_BACKEND=x11`)
+    Dev->>FR: Write audio processing in pure Dart
+    Dev->>CPP: C++ wrapper implements VST3 interfaces
+    CPP->>SDK: Uses Steinberg VST3 SDK
+    CPP->>FR: FFI interop layer calls Dart code
+    SDK->>CPP: Compile to .vst3 bundle
+    CPP->>DAW: DAW loads .vst3 bundle
+    DAW->>CPP: Process audio (VST3 API)
+    CPP->>FR: Route to Dart processor via FFI
+    FR->>CPP: Return processed audio
+    CPP->>DAW: Return audio via VST3 API
+```
+
+### 2. Building VST Host Applications
+
+```mermaid
+sequenceDiagram
+    participant App as Your Dart App
+    participant DVH as dart_vst_host
+    participant DVG as dart_vst_graph
+    participant VST as External VST3
+
+    App->>DVH: Load VST3 plugin
+    App->>DVG: Create audio graph
+    DVG->>VST: Route audio through plugin
+    VST->>DVG: Return processed audio
+    DVG->>App: Mixed output
+```
+
+### 3. DAW Integration Examples
+
+#### Ableton Live Workflow
+```mermaid
+graph LR
+    subgraph "Ableton Live"
+        TR1[Audio Track 1]
+        TR2[Audio Track 2] 
+        TR3[Return Track]
+    end
+    
+    subgraph "Dart VST Plugin"
+        UI[Flutter UI]
+        PROC[Dart Audio Processor]
+    end
+    
+    TR1 --> PROC
+    TR2 --> PROC
+    PROC --> TR3
+    PROC <--> UI
+```
+
+#### FL Studio Integration  
+```mermaid
+graph TB
+    subgraph "FL Studio Mixer"
+        CH1[Channel 1]
+        CH2[Channel 2]
+        SEND[Send Channel]
+    end
+    
+    subgraph "Your Dart VST"
+        DART[Dart Reverb Plugin]
+        FLU[Flutter Control Panel]
+    end
+    
+    CH1 --> DART
+    CH2 --> DART
+    DART --> SEND
+    FLU <--> DART
+```
 
 ## Quick Start
 
 ### Prerequisites
 
 ```bash
-# macOS / Linux: Download Steinberg VST® 3 SDK & build native libraries
-./setup.sh
+# Set VST3 SDK path
+export VST3_SDK_DIR=/path/to/vst3sdk
 
-# Windows (Command Prompt or PowerShell):
-.\setup.bat   # or .\setup.ps1
+# Install dependencies
+flutter pub get
+dart pub get
 ```
 
-> [!TIP]
-> If running `.ps1` scripts in PowerShell gives an execution policy error, simply run `.\setup.bat` and `.\build.bat`, or allow local scripts once via `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+### Building Your First VST Plugin
 
-### Building Your First VST® Plugin
-
-1. **Build the example plugins:**
-
-**macOS / Linux:**
+1. **Study the reference implementation:**
 ```bash
-# Build Flutter Reverb VST® 3 (default)
+cd flutter_reverb/
+flutter run example/demo.dart
+```
+
+2. **Build using the Makefile:**
+```bash
+# Build the complete Flutter Dart Reverb VST3
 make
 
-# Build specific plugins:
-make reverb           # Build flutter_reverb.vst3
-make echo             # Build echo.vst3
-
-# Build, then copy to the folder VST3 hosts scan
-make deploy           # Echo and Reverb
-make deploy-echo      # Echo only (or: make -C vsts/echo deploy)
-make deploy-reverb    # Reverb only (or: make -C vsts/flutter_reverb deploy)
+# Or step by step:
+make reverb-deps      # Install Dart dependencies  
+make reverb-vst       # Build FlutterDartReverb.vst3
+make install          # Install to system VST folder
 ```
 
-**Windows (PowerShell or Command Prompt):**
-```cmd
-:: Build Flutter Reverb VST® 3 (default)
-./build.bat
+### Creating Your Own VST Plugin
 
-:: Build specific plugins:
-./build.bat reverb
-./build.bat echo
-
-:: Build native libraries only (dart_vst_host & dart_vst_graph)
-./build.bat native
-
-:: Build, then copy plugins to the user VST3 folder (%LOCALAPPDATA%\Programs\Common\VST3\)
-.\build.bat deploy
-.\build.bat deploy-echo
-.\build.bat deploy-reverb
-
-:: Clean build artifacts
-.\build.bat clean
-```
-
-> [!NOTE]
-> `.\build.bat deploy` copies plugins to the standard user directory `C:\Users\<user>\AppData\Local\Programs\Common\VST3\`. It does not require Administrator privileges.
-
-2. **Test in your DAW:**
-- macOS: `~/Library/Audio/Plug-Ins/VST3/`
-- Windows: `C:\Users\<user>\AppData\Local\Programs\Common\VST3\`
-- Linux: `~/.vst3/`
-
-> [!IMPORTANT]
-> **Linux GUI Requirement**: The standard VST3 windowing backend on Linux uses **X11**. Any application or host running VST3 plugins with a graphical interface on Linux must be launched with the `GDK_BACKEND=x11` environment variable (e.g. `GDK_BACKEND=x11 flutter run`), otherwise the GUI will not be displayed on Wayland desktop sessions.
-
-### Creating Your Own VST® Plugin
-
-1. **Define parameters with Flutter UI bindings:**
 ```dart
-// lib/src/my_parameters.dart
-class MyParameters {
-  /// Controls the output volume (0% = silence, 100% = full volume)
-  double gain = 0.5;
-  
-  /// Adds warmth to the signal (0% = clean, 100% = saturated)
-  double warmth = 0.0;
-}
-```
+// 1. Create your audio processor
+import 'package:dart_vst3_bridge/dart_vst3_bridge.dart';
 
-2. **Implement your audio processor:**
-```dart
-// lib/src/my_processor.dart
-class MyProcessor {
+class MyVST3Processor extends VST3Processor {
+  @override
   void processStereo(List<double> inputL, List<double> inputR,
-                    List<double> outputL, List<double> outputR,
-                    MyParameters params) {
+                    List<double> outputL, List<double> outputR) {
+    // Your audio processing here!
     for (int i = 0; i < inputL.length; i++) {
-      outputL[i] = inputL[i] * params.gain;
-      outputR[i] = inputR[i] * params.gain;
+      outputL[i] = inputL[i] * 0.5; // Simple gain
+      outputR[i] = inputR[i] * 0.5;
     }
   }
+  // Implement other VST3Processor methods...
 }
-```
 
-3. **Create Flutter UI with parameter binding:**
-```dart
-// lib/my_ui_main.dart
-import 'package:flutter/material.dart';
-import 'package:flutter_vst3/ui.dart';
-
+// 2. Register with bridge in main()
 void main() {
-  runApp(const MaterialApp(home: MyPluginUI()));
-}
-
-class MyPluginUI extends StatefulWidget {
-  const MyPluginUI({super.key});
-
-  @override
-  State<MyPluginUI> createState() => _MyPluginUIState();
-}
-
-class _MyPluginUIState extends State<MyPluginUI> {
-  static const gainParam = 0;
-  final VST3ParameterBinding _binding = VST3ParameterBinding.getInstance();
-
-  void _rebuild() => setState(() {});
-
-  @override
-  void initState() {
-    super.initState();
-    _binding.addListener(_rebuild);
-    _binding.loadInitialParameters();
-  }
-
-  @override
-  void dispose() {
-    _binding.removeListener(_rebuild);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Slider(
-        value: _binding.getParameter(gainParam),
-        onChangeStart: (_) => _binding.beginEdit(gainParam),
-        onChanged: (value) => _binding.setParameter(gainParam, value),
-        onChangeEnd: (_) => _binding.endEdit(gainParam),
-      ),
-    );
-  }
+  VST3Bridge.registerProcessor(MyVST3Processor());
+  registerVST3Callbacks();
 }
 ```
 
-4. **CMake automatically generates everything else!**
-
-### Building a VST® Host Application
+### Building a VST Host Application
 
 ```dart
 import 'package:dart_vst_host/dart_vst_host.dart';
@@ -306,8 +245,8 @@ void main() async {
   final host = VstHost();
   await host.initialize();
   
-  // Load VST plugin (including Flutter-based VSTs!)
-  final plugin = await host.loadPlugin('flutter_reverb.vst3');
+  // Load VST plugin (including your Dart VSTs!)
+  final plugin = await host.loadPlugin('FlutterDartReverb.vst3');
   
   // Create audio graph
   final graph = VstGraph();
@@ -325,97 +264,127 @@ void main() async {
 ## Project Structure
 
 ```
-flutter_vst3_toolkit/
-├── flutter_vst3/           # Framework for building VST® 3 plugins with Flutter
-│   ├── lib/
-│   │   ├── flutter_vst3.dart   # DSP worker API
-│   │   ├── ui.dart             # Flutter editor API
-│   │   └── src/
-│   │       ├── vst3_worker_loop.dart      # DSP worker over shared memory
-│   │       └── parameter_binding.dart     # Editor ↔ DAW parameters
-│   ├── native/             # C++ templates and CMake helpers
-│   └── scripts/            # Plugin generation scripts
-├── vsts/
-│   ├── flutter_reverb/     # Example reverb with Flutter UI
-│   └── echo/              # Example echo with Flutter UI
-├── dart_vst_host/         # VST® 3 hosting API for Dart
-├── dart_vst_graph/        # Audio graph system
-├── vst3sdk/               # Steinberg VST® 3 SDK
-└── Makefile              # Build automation
+dart_vst3_toolkit/
+├── dart_vst3_bridge/       # Generic FFI bridge for ANY Dart VST3 plugin
+├── flutter_reverb/         # Example reverb VST3 implementation (uses bridge)
+├── dart_vst_host/          # VST3 hosting API for Dart applications
+├── dart_vst_graph/         # Audio graph system with VST routing
+├── native/                 # C++ VST3 SDK integration + FFI bridge
+├── plugin/                 # VST3 plugin wrapper (compiles Dart to .vst3)
+├── flutter_ui/             # GUI host application
+└── vst_plugins/            # External VST3 plugins for testing
 ```
 
 ## Development Workflow
 
-### VST® Plugin Development
-1. Design UI in Flutter with hot reload
-2. Implement audio processing in pure Dart
-3. Test with `flutter test`; plugins with a Flutter entrypoint can also use `flutter run`
-4. Build and deploy VST® 3: `make deploy-echo`
-5. Load in DAW and test
+### 1. VST Plugin Development
+1. Implement audio processing in `flutter_reverb/lib/src/reverb_processor.dart`
+2. Design UI in `flutter_reverb/lib/src/reverb_ui.dart`  
+3. Test with Flutter: `flutter run`
+4. Build VST3: `make -C plugin/build`
+5. Test in DAW
 
-### Parameter Binding System
-The framework provides automatic 3-way parameter binding:
-- **DAW → Flutter UI**: Parameter changes in DAW update Flutter UI
-- **Flutter UI → DAW**: UI interactions update DAW parameters
-- **Flutter UI → Processor**: UI changes update audio processing
-
-## Examples in Production
-
-### Flutter Reverb Plugin
-- Full reverb algorithm in pure Dart
-- Real-time parameter updates
-- Ships as standard .vst3 bundle
-
-### Echo Plugin
-- Delay/echo effect with feedback
-- Bypass control
-- Parameter automation support
+### 2. Host Application Development
+1. Build native library: `make -C native/build`
+2. Implement in Dart using `dart_vst_host` and `dart_vst_graph`
+3. Test with Flutter UI: `flutter run -d desktop`
 
 ## Testing
 
+**All packages:**
 ```bash
-# Run all tests
-make test             # macOS / Linux
-build.bat test        # Windows (or .\build.ps1 test)
+# Build native dependencies first
+cd native/ && mkdir build && cd build && cmake .. && make
 
-# Test individual packages
-(cd flutter_vst3 && flutter test)
-(cd vsts/echo && flutter test)
-(cd dart_vst_host && dart test)
-(cd dart_vst_graph && dart test)
+# Test Dart packages
+cd dart_vst_host/ && dart test
+cd dart_vst_graph/ && dart test
+cd flutter_reverb/ && dart test
+```
 
-# Interactive testing with example plugins
-# (On Linux, set GDK_BACKEND=x11 so native VST3 GUIs can be displayed)
-# Reverb has no standalone app: build with make deploy-reverb and load in a VST3 host.
-# On Linux:
-(cd vsts/echo && GDK_BACKEND=x11 flutter run)
+**Integration testing:**
+```bash
+cd flutter_ui/
+flutter run  # Interactive testing with GUI
+```
+
+## Key Features
+
+### For VST Plugin Creators
+- ✅ Pure Dart/Flutter audio processing
+- ✅ Modern Flutter UI framework
+- ✅ Hot reload during development
+- ✅ Cross-platform VST3 output
+- ✅ Parameter automation
+- ✅ State persistence
+
+### For VST Host Developers  
+- ✅ Load any VST3 plugin
+- ✅ Flexible audio routing
+- ✅ Built-in mixing nodes
+- ✅ Real-time parameter control
+- ✅ RAII resource management
+- ✅ Flutter UI integration
+
+### Platform Support
+- ✅ **macOS**: `.dylib` + `.vst3` bundle
+- ✅ **Linux**: `.so` library
+- ✅ **Windows**: `.dll` library *(coming soon)*
+
+## Examples in the Wild
+
+### Creating Reverb VST
+```dart
+// flutter_reverb/lib/src/reverb_processor.dart
+class ReverbProcessor {
+  void processStereo(List<double> inputL, List<double> inputR,
+                    List<double> outputL, List<double> outputR) {
+    // Your reverb algorithm here
+    for (int i = 0; i < inputL.length; i++) {
+      outputL[i] = inputL[i] * wetLevel + reverbL * dryLevel;
+      outputR[i] = inputR[i] * wetLevel + reverbR * dryLevel;
+    }
+  }
+}
+```
+
+### Loading VSTs in Your App
+```dart
+// Using dart_vst_host
+final plugin = await host.loadPlugin('/path/to/TAL-Reverb-4.vst3');
+plugin.setParameter(0, 0.75); // Set room size
+final processedAudio = plugin.processAudio(inputBuffer);
+```
+
+### Building Audio Graphs
+```dart  
+// Using dart_vst_graph
+final graph = VstGraph();
+final reverb = graph.addVstNode(reverbPlugin);
+final delay = graph.addVstNode(delayPlugin);
+final mixer = graph.addMixerNode();
+
+// Chain: input -> reverb -> delay -> mixer -> output
+graph.connect(graph.input, reverb.input);
+graph.connect(reverb.output, delay.input);
+graph.connect(delay.output, mixer.input1);
+graph.connect(mixer.output, graph.output);
 ```
 
 ## Contributing
 
 This toolkit is designed for professional audio development. Contributions should maintain:
 
-- **No duplication**: Use existing components
-- **No placeholders**: Implementation must be complete  
+- **No duplication**: Use existing components, don't recreate them
+- **No placeholders**: Implementation must be complete and functional  
 - **Pure FP style**: Immutable data, pure functions
-- **Flutter-first**: Leverage Flutter's UI capabilities
+- **Comprehensive testing**: Tests must fail hard, no warnings
 - **Clear documentation**: All public APIs documented
-
-## Legal Notice
-
-This project is not affiliated with, endorsed by, or sponsored by Steinberg Media Technologies GmbH.
-VST® is a trademark of Steinberg Media Technologies GmbH, registered in Europe and other countries.
-
-The flutter_vst3 Toolkit interfaces with the Steinberg VST® 3 SDK under the terms of the VST® 3 SDK License Agreement.
-Users must comply with the Steinberg VST® 3 SDK License Agreement when distributing VST® 3 plugins.
-
-For more information about VST® 3 licensing:
-https://steinbergmedia.github.io/vst3_dev_portal/pages/VST+3+Licensing/Index.html
 
 ## License
 
-See LICENSE file. Commercial use requires compliance with Steinberg VST® 3 licensing terms.
+This project uses the Steinberg VST3 SDK. Please review the VST3 License Agreement before commercial use.
 
 ---
 
-**Ready to build the next generation of audio plugins with Flutter and Dart? Start with the examples and unleash your creativity!**
+**Ready to build the next generation of audio plugins with Dart and Flutter? Start with `flutter_reverb` and explore the examples!**

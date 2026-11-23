@@ -8,8 +8,7 @@ class EchoParameters {
   /// Controls the delay time in milliseconds (0ms to 1000ms)
   double delayTime = 0.5;
   
-  /// Controls decaying feedback (0% = single echo, 100% = stable 0.85 loop gain,
-  /// 15% decay per repeat).
+  /// Controls the feedback amount (0% = single echo, 100% = infinite)
   double feedback = 0.3;
   
   /// Controls the wet/dry mix (0% = dry only, 100% = wet only)
