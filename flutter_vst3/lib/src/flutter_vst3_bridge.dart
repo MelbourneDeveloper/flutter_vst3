@@ -1,5 +1,4 @@
 import 'dart:ffi' as ffi;
-import 'dart:io';
 
 /// Abstract interface that all Dart VST3 processors must implement
 abstract class VST3Processor {
@@ -35,44 +34,15 @@ typedef DartGetParameterCountNative = ffi.Int32 Function();
 typedef DartResetNative = ffi.Void Function();
 typedef DartDisposeNative = ffi.Void Function();
 
-/// Callback for parameter changes from DAW/host
-typedef ParameterChangeCallback = void Function(int paramId, double value);
-
 /// Main FFI bridge between Dart VST3 plugins and C++ VST3 infrastructure
 class VST3Bridge {
-  static final _dylib = _loadLibrary();
   static VST3Processor? _processor;
-  static ParameterChangeCallback? _parameterChangeCallback;
-  
-  
-  static ffi.DynamicLibrary _loadLibrary() {
-    if (Platform.isMacOS) {
-      return ffi.DynamicLibrary.open('libdart_vst_host.dylib');
-    } else if (Platform.isLinux) {
-      return ffi.DynamicLibrary.open('libdart_vst_host.so');
-    } else if (Platform.isWindows) {
-      return ffi.DynamicLibrary.open('dart_vst_host.dll');
-    } else {
-      throw UnsupportedError('Unsupported platform');
-    }
-  }
 
   /// Register a Dart VST3 processor with the bridge
   /// This must be called before the VST3 plugin can process audio
   static void registerProcessor(VST3Processor processor) {
     _processor = processor;
     print('Dart VST3 processor registered locally (callbacks not yet implemented in FFI layer)');
-  }
-
-  /// Register callback for parameter changes from DAW/host
-  static void registerParameterChangeCallback(ParameterChangeCallback callback) {
-    _parameterChangeCallback = callback;
-  }
-
-  /// Send parameter change to VST host/DAW
-  /// Called from Flutter UI when user changes parameters
-  static void sendParameterToHost(int paramId, double normalizedValue) {
-    _processor?.setParameter(paramId, normalizedValue);
   }
 
   /// Initialize the processor
@@ -121,7 +91,6 @@ class VST3Bridge {
   /// Called from C++ when VST3 parameter changes
   static void setParameter(int paramId, double normalizedValue) {
     _processor?.setParameter(paramId, normalizedValue);
-    _parameterChangeCallback?.call(paramId, normalizedValue);
   }
 
   /// Get parameter value

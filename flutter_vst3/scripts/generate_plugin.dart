@@ -76,15 +76,9 @@ void generatePluginFiles(String pluginDir, String pluginName, String targetName,
   // Add generated C++ code
   replacements.addAll(cppSnippets);
   
-  // Generate files from templates - choose controller based on UI type
-  final hasFlutterUI = metadata['hasFlutterUI'] == true;
-  final controllerTemplate = hasFlutterUI 
-    ? 'flutter_controller.cpp.template'
-    : 'plugin_controller.cpp.template';
-  final controllerExtension = hasFlutterUI ? 'mm' : 'cpp';
-    
+  // Generate files from templates - using AOT template
   final templates = [
-    (controllerTemplate, '${targetName}_controller.$controllerExtension'),
+    ('plugin_controller.cpp.template', '${targetName}_controller.cpp'),
     ('plugin_processor_aot.cpp.template', '${targetName}_processor.cpp'),
     ('plugin_factory.cpp.template', '${targetName}_factory.cpp'),
     ('plugin_processor_native.cpp.template', '${targetName}_processor_native.cpp')
@@ -137,8 +131,8 @@ Map<String, String> _generateCppSnippets(List<Map<String, dynamic>> parameters, 
       '{{GET_PARAMETER_INFO}}': '        return kResultFalse;',
       '{{NORMALIZE_PARAMETER}}': '        return normalizedValue;',
       '{{DENORMALIZE_PARAMETER}}': '        return plainValue;',
-      '{{STRING_TO_PARAMETER}}': '        return false;',
-      '{{PARAMETER_TO_STRING}}': '        return false;',
+      '{{STRING_TO_PARAMETER}}': '        return EditController::getParamValueByString(id, string, valueNormalized);',
+      '{{PARAMETER_TO_STRING}}': '        return EditController::getParamStringByValue(id, valueNormalized, string);',
     };
   }
   
@@ -151,7 +145,7 @@ Map<String, String> _generateCppSnippets(List<Map<String, dynamic>> parameters, 
   // Generate controller parameter registration
   final controllerInit = parameters.map((p) {
     final title = (p['name'] as String).replaceAll('_', ' ').split(' ').map((word) => word.isEmpty ? '' : word[0].toUpperCase() + word.substring(1)).join(' ');
-    return '    parameters.addParameter(STR16("$title"), STR16("${p['units']}"), 0, ${p['defaultValue']}, ParameterInfo::kCanAutomate, ${p['id']});';
+    return '        parameters.addParameter(STR16("$title"), STR16("${p['units']}"), 0, ${p['defaultValue']}, ParameterInfo::kCanAutomate, ${p['id']});';
   }).join('\n');
   
   // Generate parameter info getter
@@ -183,8 +177,8 @@ Map<String, String> _generateCppSnippets(List<Map<String, dynamic>> parameters, 
     '{{GET_PARAMETER_INFO}}': paramInfoCases + '\n        return kResultFalse;',
     '{{NORMALIZE_PARAMETER}}': '        return normalizedValue; // Identity for now',
     '{{DENORMALIZE_PARAMETER}}': '        return plainValue; // Identity for now',
-    '{{STRING_TO_PARAMETER}}': '        return false; // Not implemented',
-    '{{PARAMETER_TO_STRING}}': '        return false; // Not implemented',
+    '{{STRING_TO_PARAMETER}}': '        return EditController::getParamValueByString(id, string, valueNormalized);',
+    '{{PARAMETER_TO_STRING}}': '        return EditController::getParamStringByValue(id, valueNormalized, string);',
     '{{PARAMETER_STATE_READ}}': parameters.isEmpty ? '        // No parameters to read' : '    int32 bytesRead = 0;\n$stateRead',
     '{{PARAMETER_STATE_WRITE}}': parameters.isEmpty ? '        // No parameters to write' : '    int32 bytesWritten = 0;\n$stateWrite',
   };
@@ -212,9 +206,6 @@ static const FUID k${pluginClass}ControllerUID(0xA0115732, 0x16F06596, 0x4B9846B
 }
 
 void _generateCMakeMetadata(Directory genDir, Map<String, dynamic> metadata, List<Map<String, dynamic>> parameters) {
-  final hasFlutterUI = metadata['hasFlutterUI'] == true;
-  final controllerExt = hasFlutterUI ? 'mm' : 'cpp';
-  
   final content = '''set(JSON_PLUGIN_NAME "${metadata['pluginName']}")
 set(JSON_VENDOR "${metadata['vendor']}")
 set(JSON_VERSION "${metadata['version']}")
@@ -223,8 +214,6 @@ set(JSON_BUNDLE_ID "${metadata['bundleIdentifier']}")
 set(JSON_WEB "${metadata['companyWeb']}")
 set(JSON_EMAIL "${metadata['companyEmail']}")
 set(PARAM_COUNT "${parameters.length}")
-set(HAS_FLUTTER_UI "${hasFlutterUI ? 'TRUE' : 'FALSE'}")
-set(CONTROLLER_EXTENSION "${controllerExt}")
 ''';
   
   File('${genDir.path}/metadata.cmake').writeAsStringSync(content);

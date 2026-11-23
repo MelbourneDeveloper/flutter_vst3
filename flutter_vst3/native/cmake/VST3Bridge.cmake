@@ -1,7 +1,7 @@
-# VST3Bridge.cmake - Shared CMake configuration for VST3 plugins using dart_vst3_bridge
+# VST3Bridge.cmake - Shared CMake configuration for VST® 3 plugins using flutter_vst3
 #
-# This file provides common functions and setup for building VST3 plugins that use
-# the dart_vst3_bridge package for Dart integration.
+# This file provides common functions and setup for building VST® 3 plugins that use
+# the flutter_vst3 framework for Flutter UI and Dart audio processing integration.
 
 # Function to create a VST3 plugin using the bridge
 function(add_dart_vst3_plugin target_name dart_file)
@@ -63,10 +63,10 @@ function(add_dart_vst3_plugin target_name dart_file)
         set(CMAKE_MESSAGE_LOG_LEVEL ${SAVED_CMAKE_MESSAGE_LOG_LEVEL})
     endif()
 
-    # Find dart_vst3_bridge native directory
-    # Since plugins are in vsts/ and bridge is in dart_vst3_bridge/native/
-    # The path from any vst plugin to bridge is ../../dart_vst3_bridge/native/
-    set(BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../dart_vst3_bridge/native")
+    # Find flutter_vst3 native directory
+    # Since plugins are in vsts/ and bridge is in flutter_vst3/native/
+    # The path from any vst plugin to bridge is ../../flutter_vst3/native/
+    set(BRIDGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../flutter_vst3/native")
     get_filename_component(BRIDGE_DIR "${BRIDGE_DIR}" ABSOLUTE)
     
     # Auto-generate C++ files from JSON metadata
@@ -152,15 +152,8 @@ function(add_dart_vst3_plugin target_name dart_file)
     endif()
     
     # Use generated sources instead of user-written sources
-    # Check if we have Flutter UI to determine controller extension
-    if(DEFINED CONTROLLER_EXTENSION)
-        set(controller_file ${CMAKE_CURRENT_BINARY_DIR}/generated/${target_name}_controller.${CONTROLLER_EXTENSION})
-    else()
-        set(controller_file ${CMAKE_CURRENT_BINARY_DIR}/generated/${target_name}_controller.cpp)
-    endif()
-    
     set(generated_sources
-        ${controller_file}
+        ${CMAKE_CURRENT_BINARY_DIR}/generated/${target_name}_controller.cpp
         ${CMAKE_CURRENT_BINARY_DIR}/generated/${target_name}_processor.cpp
         ${CMAKE_CURRENT_BINARY_DIR}/generated/${target_name}_factory.cpp
     )
@@ -178,6 +171,10 @@ function(add_dart_vst3_plugin target_name dart_file)
     # Bridge components (view and native processor if available)
     set(bridge_sources_no_factory
         ${BRIDGE_DIR}/src/plugin_view.cpp
+        ${BRIDGE_DIR}/src/embedded_flutter_view.cpp
+        ${BRIDGE_DIR}/src/embedded_flutter_view.mm
+        ${BRIDGE_DIR}/src/flutter_embedder.cpp
+        ${BRIDGE_DIR}/src/flutter_embedder_stubs.cpp
     )
     
     if(EXISTS ${NATIVE_PROCESSOR_FILE})
@@ -242,13 +239,16 @@ function(add_dart_vst3_plugin target_name dart_file)
             ${PLUGIN_LINK_LIBRARIES}
     )
     
-    # Add macOS frameworks for Flutter UI support
-    if(SMTG_MAC AND DEFINED HAS_FLUTTER_UI AND HAS_FLUTTER_UI)
-        target_link_libraries(${target_name}
-            PRIVATE
-                "-framework Foundation"
-                "-framework AppKit"
-        )
+    # Link macOS frameworks for embedded views
+    if(SMTG_MAC)
+        find_library(FOUNDATION_FRAMEWORK Foundation)
+        find_library(APPKIT_FRAMEWORK AppKit)
+        target_link_libraries(${target_name} PRIVATE ${FOUNDATION_FRAMEWORK} ${APPKIT_FRAMEWORK})
+        
+        find_library(FLUTTER_FRAMEWORK FlutterMacOS PATHS "/usr/local/flutter" PATH_SUFFIXES "bin/cache/artifacts/engine/darwin-x64")
+        if(FLUTTER_FRAMEWORK)
+            target_link_libraries(${target_name} PRIVATE ${FLUTTER_FRAMEWORK})
+        endif()
     endif()
 
     # Set bundle properties on macOS
